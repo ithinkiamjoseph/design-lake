@@ -151,7 +151,18 @@ const ALIGN_OPTS = [['left', 'Left'], ['center', 'Center'], ['right', 'Right']];
 const colorVar = (c) => ({ muted: 'var(--mut)', accent: 'var(--acc)' }[c] || 'var(--txt)');
 const tint = (hex) => (hex ? `--acc:${hex};--acc-ink:${ink(hex)}` : '');
 const num = (v) => parseFloat(String(v ?? '').replace(/[^0-9.-]/g, ''));
-const isRound = (b) => ROUND.has(b.metadata.components.progress);
+// Pieces can be drawn more than one way. `looks` on a piece lists named designs
+// (clicked through on the screen or in the inspector) and the switches under
+// them; the switches are ordinary props, so old mockups keep their look.
+const L = (base, over = {}) => ({ ...base, ...over });
+const ICON_STYLES = [['tile', 'Tile'], ['circle', 'Circle'], ['solid', 'Solid'], ['plain', 'No background'], ['none', 'Off']];
+const PROG_STYLES = [['', 'Theme'], ['bar', 'Thin bar'], ['thick', 'Thick bar'], ['segments', 'Segments'], ['dots', 'Steps'], ['ring', 'Ring'], ['pie', 'Pie']];
+const tileHtml = (p, ic, cls = '') => (p.iconStyle === 'none' ? '' : `<span class="mk-tile is-${p.iconStyle || 'tile'} ${cls}">${icon(ic)}</span>`);
+const progOf = (b, p) => p.prog || b.metadata.components.progress;
+const roundOf = (b, p) => ROUND.has(progOf(b, p));
+const ICON_LOOK = { iconStyle: 'tile' };
+const ICON_PRESETS = ICON_STYLES.map(([k, l]) => [l === 'Off' ? 'No icon' : l, { iconStyle: k }]);
+const ICON_FIELDS = [['iconStyle', 'Icon', 'seg', ICON_STYLES]];
 const ICON_CHOICES = ['home', 'search', 'list', 'calendar', 'inbox', 'folder', 'star', 'heart', 'bell', 'sliders', 'chart', 'bars', 'check', 'plus', 'flag', 'tag', 'clock', 'sun', 'moon', 'drop', 'walk', 'flame', 'bolt', 'scale', 'pulse', 'image', 'layers', 'sparkle', 'send', 'grid'];
 
 // Layout
@@ -183,7 +194,7 @@ const HSIZE = { display: '--t-d', h1: '--t-h1', h2: '--t-h2', h3: '--t-h3', lead
 def('heading', {
   label: 'Heading', cat: 'Text', icon: 'heading', p: { text: 'Heading', level: 'h2', color: 'text', align: 'left' },
   fields: [['text', 'Text', 'text'], ['level', 'Size', 'sel', [['display', 'Display'], ['h1', 'H1'], ['h2', 'H2'], ['h3', 'H3'], ['lead', 'Small']]], ['color', 'Color', 'sel', COLOR_OPTS], ['align', 'Align', 'sel', ALIGN_OPTS]],
-  r: (n) => `<div class="h" style="font-size:var(${HSIZE[n.p.level] || '--t-h2'});color:${colorVar(n.p.color)};text-align:${n.p.align}">${esc(n.p.text)}</div>`,
+  r: (n) => `<div class="h${n.p.level === 'display' ? ' mkh-display' : n.p.level === 'h3' ? ' mkh-h3' : ''}" style="font-size:${n.p.level === 'display' ? 'var(--fs-display, var(--t-d))' : `var(${HSIZE[n.p.level] || '--t-h2'})`};color:${colorVar(n.p.color)};text-align:${n.p.align}">${esc(n.p.text)}</div>`,
 });
 def('text', {
   label: 'Text', cat: 'Text', icon: 'text', p: { text: 'A few words about this screen.', size: 'body', color: 'text', align: 'left' },
@@ -215,27 +226,50 @@ def('task', {
   fields: [['title', 'Title', 'text'], ['done', 'Done', 'bool'], ['note', 'Note', 'text'], ['tag', 'Tag', 'text'], ['due', 'Due', 'text'], ['flag', 'Priority', 'sel', [['none', 'None'], ['low', 'Low'], ['med', 'Medium'], ['high', 'High']]], ['divider', 'Line under it', 'bool']],
   r: (n, { b }) => `<div class="task mk-task${n.p.done ? ' done' : ''} done-${b.metadata.components.done}${n.p.divider ? ' mk-divided' : ''}">${checkbox(b, n.p.done)}<span class="mk-task-t">${esc(n.p.title)}${n.p.note ? `<small class="muted-text">${esc(n.p.note)}</small>` : ''}</span>${n.p.tag ? `<span class="tag">${esc(n.p.tag)}</span>` : ''}${n.p.due ? `<span class="due mono">${esc(n.p.due)}</span>` : ''}${n.p.flag !== 'none' ? `<span class="mk-flag f-${n.p.flag}">${icon('flag')}</span>` : ''}</div>`,
 });
+const PROJ_LOOK = { layout: 'row', prog: '', iconStyle: 'tile' };
 def('project', {
-  label: 'Project', cat: 'Tasks', icon: 'folder', p: { name: 'Project', meta: '8 tasks', progress: 40, icon: 'folder', color: '', layout: 'row', count: '' },
-  fields: [['name', 'Name', 'text'], ['meta', 'Details', 'text'], ['progress', 'Progress', 'range', 0, 100, 1], ['layout', 'Look', 'sel', [['row', 'Row'], ['card', 'Card'], ['nav', 'Sidebar item']]], ['icon', 'Icon', 'icon'], ['color', 'Color', 'color'], ['count', 'Count (sidebar look)', 'text']],
+  label: 'Project', cat: 'Tasks', icon: 'folder', p: { name: 'Project', meta: '8 tasks', progress: 40, icon: 'folder', color: '', count: '', ...PROJ_LOOK },
+  looks: {
+    fit: (p) => ({ card: [170, 140], nav: [200, 40] }[p.layout] || [240, 60]),
+    presets: [
+      ['Row', L(PROJ_LOOK)], ['Row, ring', L(PROJ_LOOK, { prog: 'ring' })], ['Row, segments', L(PROJ_LOOK, { prog: 'segments' })],
+      ['Card', L(PROJ_LOOK, { layout: 'card' })], ['Card, ring', L(PROJ_LOOK, { layout: 'card', prog: 'ring' })], ['Card, solid icon', L(PROJ_LOOK, { layout: 'card', iconStyle: 'solid' })],
+      ['Card, no icon', L(PROJ_LOOK, { layout: 'card', iconStyle: 'none', prog: 'thick' })], ['Sidebar item', L(PROJ_LOOK, { layout: 'nav' })],
+    ],
+    fields: [
+      ['layout', 'Look', 'seg', [['row', 'Row'], ['card', 'Card'], ['nav', 'Sidebar item']]],
+      ['prog', 'Progress', 'sel', PROG_STYLES, { when: (p) => p.layout !== 'nav' }],
+      ['iconStyle', 'Icon', 'seg', ICON_STYLES, { when: (p) => p.layout === 'card' }],
+    ],
+  },
+  fields: [['name', 'Name', 'text'], ['meta', 'Details', 'text'], ['progress', 'Progress', 'range', 0, 100, 1], ['icon', 'Icon', 'icon', { when: (p) => p.layout === 'card' && p.iconStyle !== 'none' }], ['color', 'Color', 'color'], ['count', 'Count (sidebar look)', 'text']],
   r: (n, { b }) => {
     const p = n.p;
+    const style = progOf(b, p);
+    const round = ROUND.has(style);
+    const bar = progress(b, p.progress, style);
     if (p.layout === 'nav') return `<div class="mk-nav" style="${tint(p.color)}"><i class="mk-dot"></i><span>${esc(p.name)}</span>${p.count ? `<span class="n">${esc(p.count)}</span>` : ''}</div>`;
     if (p.layout === 'card') {
-      return `<div class="card mk-projcard" style="${tint(p.color)}"><div class="mk-pc-top"><span class="mk-tile">${icon(p.icon)}</span>${isRound(b) ? progress(b, p.progress) : ''}</div>
-        <b class="h">${esc(p.name)}</b><small class="muted-text">${esc(p.meta)}</small>${isRound(b) ? '' : `<div class="mk-pc-bar">${progress(b, p.progress)}<span class="mono pct">${p.progress}%</span></div>`}</div>`;
+      const top = tileHtml(p, p.icon) || (round ? '<span></span>' : '');
+      return `<div class="card mk-projcard" style="${tint(p.color)}">${top || round ? `<div class="mk-pc-top">${top}${round ? bar : ''}</div>` : ''}
+        <b class="h">${esc(p.name)}</b><small class="muted-text">${esc(p.meta)}</small>${round ? '' : `<div class="mk-pc-bar">${bar}<span class="mono pct">${p.progress}%</span></div>`}</div>`;
     }
-    return isRound(b)
-      ? `<div class="proj" style="${tint(p.color)}">${progress(b, p.progress)}<span class="lt"><b>${esc(p.name)}</b><small>${esc(p.meta)}</small></span></div>`
-      : `<div class="proj col" style="${tint(p.color)}"><div class="proj-top"><span class="lt"><b>${esc(p.name)}</b><small>${esc(p.meta)}</small></span><span class="mono pct">${p.progress}%</span></div>${progress(b, p.progress)}</div>`;
+    return round
+      ? `<div class="proj" style="${tint(p.color)}">${bar}<span class="lt"><b>${esc(p.name)}</b><small>${esc(p.meta)}</small></span></div>`
+      : `<div class="proj col" style="${tint(p.color)}"><div class="proj-top"><span class="lt"><b>${esc(p.name)}</b><small>${esc(p.meta)}</small></span><span class="mono pct">${p.progress}%</span></div>${bar}</div>`;
   },
 });
 def('sechead', { label: 'Section heading', cat: 'Tasks', icon: 'heading', p: { title: 'Section', count: '' }, fields: [['title', 'Title', 'text'], ['count', 'Count', 'text']], r: (n) => `<div class="mk-sec"><span class="h">${esc(n.p.title)}</span>${n.p.count ? `<span class="mono count">${esc(n.p.count)}</span>` : ''}</div>` });
 def('progress', {
-  label: 'Progress', cat: 'Tasks', icon: 'ring', p: { label: 'Progress', value: 60, show: true }, fields: [['label', 'Label', 'text'], ['value', 'Value', 'range', 0, 100, 1], ['show', 'Show label', 'bool']],
-  r: (n, { b }) => (isRound(b)
-    ? `<div class="mk-prog round">${progress(b, n.p.value)}${n.p.show ? `<span>${esc(n.p.label)}</span>` : ''}</div>`
-    : `<div class="mk-prog">${n.p.show ? `<div class="mk-prog-top"><span>${esc(n.p.label)}</span><span class="mono">${n.p.value}%</span></div>` : ''}${progress(b, n.p.value)}</div>`),
+  label: 'Progress', cat: 'Tasks', icon: 'ring', p: { label: 'Progress', value: 60, show: true, prog: '' },
+  looks: { fit: () => [200, 44], presets: PROG_STYLES.map(([k, l]) => [l, { prog: k }]), fields: [] },
+  fields: [['label', 'Label', 'text'], ['value', 'Value', 'range', 0, 100, 1], ['show', 'Show label', 'bool']],
+  r: (n, { b }) => {
+    const style = progOf(b, n.p);
+    return ROUND.has(style)
+      ? `<div class="mk-prog round">${progress(b, n.p.value, style)}${n.p.show ? `<span>${esc(n.p.label)}</span>` : ''}</div>`
+      : `<div class="mk-prog">${n.p.show ? `<div class="mk-prog-top"><span>${esc(n.p.label)}</span><span class="mono">${n.p.value}%</span></div>` : ''}${progress(b, n.p.value, style)}</div>`;
+  },
 });
 def('calendar', {
   label: 'Week strip', cat: 'Tasks', icon: 'calendar', p: { selected: (new Date().getDay() + 6) % 7, dots: '1,3,4' }, fields: [['selected', 'Selected day (0 = Monday)', 'range', 0, 6, 1], ['dots', 'Days with dots (0–6, commas)', 'text']],
@@ -253,10 +287,172 @@ def('event', {
 });
 
 // Health
+// Rings, icons and charts can each be drawn many ways. A piece's `looks` lists
+// named designs (clicked through on the screen or in the inspector) and the
+// finer switches under them; the switches are ordinary props on the piece.
 const DATA_FIELDS = [['metric', 'Lake data', 'metric'], ['period', 'Which value', 'period', 'data']];
+
+// A ring or an arc: solid, dots, segments or ticks; flat or a gradient; with or without its track.
+const ARC = { full: [1, -90], gauge: [0.75, 135], half: [0.5, 180] };
+function ringMarks({ r, pct, w, p, color, color2, id }) {
+  const [span, start] = ARC[p.shape] || ARC.full;
+  const v = clamp(Number(pct) || 0, 0, 100) / 100;
+  const grad = p.fill === 'gradient';
+  const paint = grad ? `url(#${id})` : color;
+  const trk = p.track === 'none' ? '' : p.track === 'gray' ? 'color-mix(in oklab, var(--txt) 11%, transparent)' : `color-mix(in oklab, ${color} 17%, transparent)`;
+  const glow = p.glow ? `;filter:drop-shadow(0 0 ${Math.max(2, w * 0.45).toFixed(1)}px color-mix(in oklab, ${color} 70%, transparent))` : '';
+  const cap = p.cap === 'flat' ? 'butt' : 'round';
+  const defs = grad ? `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100"><stop offset="0" style="stop-color:${color}"/><stop offset="1" style="stop-color:${color2}"/></linearGradient></defs>` : '';
+  const at = (f, rad = r) => { const a = ((start + f * span * 360) * Math.PI) / 180; return [50 + rad * Math.cos(a), 50 + rad * Math.sin(a)]; };
+  const out = [defs];
+  if (p.stroke === 'dots' || p.stroke === 'ticks') {
+    const C = 2 * Math.PI * r * span;
+    const count = p.stroke === 'dots' ? Math.max(8, Math.round(C / (w * 1.75))) : Math.max(12, Math.round(C / 3.6));
+    const steps = span === 1 ? count : count - 1;
+    const on = Math.round(v * count);
+    for (let i = 0; i < count; i++) {
+      const lit = i < on;
+      if (!lit && !trk) continue;
+      const f = i / steps;
+      if (p.stroke === 'dots') {
+        const [x, y] = at(f);
+        out.push(`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${(w / 2).toFixed(2)}" style="stroke:none;fill:${lit ? paint : trk}${lit ? glow : ''}"/>`);
+      } else {
+        const [x1, y1] = at(f, r - w / 2);
+        const [x2, y2] = at(f, r + w / 2);
+        out.push(`<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke-width="${Math.max(1.3, Math.min(2.6, w * 0.24)).toFixed(2)}" stroke-linecap="round" style="stroke:${lit ? paint : trk}${lit ? glow : ''}"/>`);
+      }
+    }
+    return out.join('');
+  }
+  const rot = `transform="rotate(${start} 50 50)"`;
+  const base = `cx="50" cy="50" r="${r.toFixed(2)}" fill="none" stroke-width="${w}" pathLength="100" ${rot}`;
+  if (p.stroke === 'segments') {
+    const count = Math.round(Number(p.segs) || 12);
+    const step = (100 * span) / count;
+    const len = step * 0.72;
+    const on = Math.round(v * count);
+    for (let i = 0; i < count; i++) {
+      const lit = i < on;
+      if (!lit && !trk) continue;
+      out.push(`<circle ${base} stroke-linecap="${cap}" stroke-dasharray="${len.toFixed(2)} ${(100 - len).toFixed(2)}" stroke-dashoffset="${(-i * step).toFixed(2)}" style="stroke:${lit ? paint : trk}${lit ? glow : ''}"/>`);
+    }
+    return out.join('');
+  }
+  if (trk) out.push(`<circle ${base} stroke-linecap="${cap}" ${span < 1 ? `stroke-dasharray="${span * 100} 100"` : ''} style="stroke:${trk}"/>`);
+  if (v > 0) out.push(`<circle ${base} stroke-linecap="${cap}" stroke-dasharray="${(v * span * 100).toFixed(2)} 100" style="stroke:${paint}${glow}"/>`);
+  return out.join('');
+}
+
+const RING_LOOK = { stroke: 'solid', fill: 'flat', thick: 7, cap: 'round', track: 'soft', glow: false, shape: 'full', center: 'value', labelPos: 'below', segs: 12 };
+const RING_FIELDS = [
+  ['stroke', 'Line', 'seg', [['solid', 'Solid'], ['dots', 'Dotted'], ['segments', 'Segments'], ['ticks', 'Ticks']]],
+  ['segs', 'Segments', 'range', 4, 40, 1, { when: (p) => p.stroke === 'segments' }],
+  ['fill', 'Color', 'seg', [['flat', 'Flat'], ['gradient', 'Gradient']]],
+  ['thick', 'Thickness', 'range', 2, 18, 1],
+  ['shape', 'Shape', 'seg', [['full', 'Ring'], ['gauge', 'Gauge'], ['half', 'Half']]],
+  ['track', 'Track', 'seg', [['soft', 'Tinted'], ['gray', 'Gray'], ['none', 'None']]],
+  ['cap', 'Ends', 'seg', [['round', 'Round'], ['flat', 'Flat']], { when: (p) => p.stroke === 'solid' || p.stroke === 'segments' }],
+  ['center', 'In the middle', 'seg', [['value', 'Value'], ['pct', 'Percent'], ['icon', 'Icon'], ['none', 'Nothing']]],
+  ['icon', 'Icon', 'icon', { when: (p) => p.center === 'icon' }],
+  ['labelPos', 'Label', 'seg', [['below', 'Below'], ['inside', 'Inside'], ['none', 'Off']]],
+  ['glow', 'Glow', 'bool'],
+];
+const RING_PRESETS = [
+  ['Classic', L(RING_LOOK)],
+  ['Bold', L(RING_LOOK, { thick: 14 })],
+  ['Hairline', L(RING_LOOK, { thick: 3, cap: 'flat', track: 'gray', center: 'pct' })],
+  ['Dotted', L(RING_LOOK, { stroke: 'dots', thick: 7 })],
+  ['Segments', L(RING_LOOK, { stroke: 'segments', thick: 10, cap: 'flat' })],
+  ['Ticks', L(RING_LOOK, { stroke: 'ticks', thick: 11, track: 'gray' })],
+  ['Gradient glow', L(RING_LOOK, { fill: 'gradient', thick: 11, glow: true })],
+  ['Gauge', L(RING_LOOK, { shape: 'gauge', thick: 10 })],
+  ['Half', L(RING_LOOK, { shape: 'half', thick: 10, labelPos: 'inside' })],
+  ['Icon', L(RING_LOOK, { center: 'icon', thick: 9 })],
+  ['Bare', L(RING_LOOK, { track: 'none', thick: 6, center: 'pct' })],
+];
+
+const RINGS_LOOK = { stroke: 'solid', fill: 'flat', thick: 9, gap: 3, cap: 'round', track: 'soft', glow: false, palette: 'accents', layout: 'side', showPct: true, showDetail: true, segs: 16 };
+const RINGS_FIELDS = [
+  ['stroke', 'Line', 'seg', [['solid', 'Solid'], ['dots', 'Dotted'], ['segments', 'Segments'], ['ticks', 'Ticks']]],
+  ['segs', 'Segments', 'range', 6, 40, 1, { when: (p) => p.stroke === 'segments' }],
+  ['fill', 'Color', 'seg', [['flat', 'Flat'], ['gradient', 'Gradient']]],
+  ['palette', 'Colors', 'seg', [['accents', 'Accents'], ['mono', 'One color'], ['vivid', 'Vivid']]],
+  ['thick', 'Thickness', 'range', 3, 14, 1],
+  ['gap', 'Space between', 'range', 0, 8, 1, { when: (p) => p.layout !== 'split' }],
+  ['layout', 'Layout', 'seg', [['side', 'Beside'], ['below', 'Below'], ['rings', 'Rings only'], ['split', 'Apart']]],
+  ['track', 'Track', 'seg', [['soft', 'Tinted'], ['gray', 'Gray'], ['none', 'None']]],
+  ['cap', 'Ends', 'seg', [['round', 'Round'], ['flat', 'Flat']], { when: (p) => p.stroke === 'solid' || p.stroke === 'segments' }],
+  ['_show', 'Show', 'toggles', [['showPct', 'Percent'], ['showDetail', 'Numbers'], ['glow', 'Glow']]],
+];
+const RINGS_PRESETS = [
+  ['Classic', L(RINGS_LOOK)],
+  ['Bold', L(RINGS_LOOK, { thick: 13, gap: 2, layout: 'below' })],
+  ['Thin', L(RINGS_LOOK, { thick: 5, gap: 5, palette: 'mono' })],
+  ['Dotted', L(RINGS_LOOK, { stroke: 'dots', thick: 8 })],
+  ['Segments', L(RINGS_LOOK, { stroke: 'segments', thick: 9, cap: 'flat' })],
+  ['Gradient glow', L(RINGS_LOOK, { fill: 'gradient', glow: true, thick: 10 })],
+  ['Vivid', L(RINGS_LOOK, { palette: 'vivid', thick: 11, gap: 2 })],
+  ['Apart', L(RINGS_LOOK, { layout: 'split', thick: 8 })],
+  ['Rings only', L(RINGS_LOOK, { layout: 'rings', thick: 12, gap: 2 })],
+];
+
+const STAT_LOOK = { iconStyle: 'tile', layout: 'stack', showLabel: true, showDelta: true, showIcon: true, valueSize: 'h2', prog: '' };
+const STAT_FIELDS = [
+  ['iconStyle', 'Icon', 'seg', ICON_STYLES],
+  ['layout', 'Layout', 'seg', [['stack', 'Stacked'], ['side', 'Side by side'], ['center', 'Centered']]],
+  ['valueSize', 'Number size', 'seg', [['h3', 'Small'], ['h2', 'Medium'], ['h1', 'Large']]],
+  ['_show', 'Show', 'toggles', [['showLabel', 'Label'], ['showDelta', 'Change']]],
+  ['prog', 'Goal progress', 'sel', PROG_STYLES, { when: (p) => p.goal > 0 }],
+];
+const STAT_PRESETS = [
+  ['Classic', L(STAT_LOOK)],
+  ['Circle icon', L(STAT_LOOK, { iconStyle: 'circle' })],
+  ['Solid icon', L(STAT_LOOK, { iconStyle: 'solid' })],
+  ['Plain icon', L(STAT_LOOK, { iconStyle: 'plain' })],
+  ['No icon', L(STAT_LOOK, { iconStyle: 'none' })],
+  ['Side by side', L(STAT_LOOK, { layout: 'side', iconStyle: 'circle' })],
+  ['Centered', L(STAT_LOOK, { layout: 'center', iconStyle: 'solid', valueSize: 'h1' })],
+  ['Just the number', L(STAT_LOOK, { iconStyle: 'none', showDelta: false, valueSize: 'h1' })],
+];
+
+const CHART_LOOK = { kind: 'bar', bars: 'round', grad: false, area: true, smooth: false, axis: true, number: true, highlight: 'last' };
+const CHART_FIELDS = [
+  ['kind', 'Kind', 'seg', [['bar', 'Bars'], ['line', 'Line']]],
+  ['bars', 'Bars', 'seg', [['round', 'Rounded'], ['square', 'Square'], ['pill', 'Pill'], ['thin', 'Thin']], { when: (p) => p.kind === 'bar' }],
+  ['highlight', 'Highlight', 'seg', [['last', 'Last'], ['all', 'All'], ['none', 'None']], { when: (p) => p.kind === 'bar' }],
+  ['_show', 'Show', 'toggles', [['grad', 'Gradient'], ['area', 'Fill under'], ['smooth', 'Curved'], ['axis', 'Days'], ['number', 'Big number']]],
+];
+const CHART_PRESETS = [
+  ['Bars', L(CHART_LOOK)],
+  ['Square bars', L(CHART_LOOK, { bars: 'square' })],
+  ['Pills', L(CHART_LOOK, { bars: 'pill', highlight: 'all' })],
+  ['Thin bars', L(CHART_LOOK, { bars: 'thin' })],
+  ['Gradient bars', L(CHART_LOOK, { grad: true, highlight: 'all' })],
+  ['Line', L(CHART_LOOK, { kind: 'line', area: false })],
+  ['Area', L(CHART_LOOK, { kind: 'line', area: true, smooth: true })],
+  ['Gradient line', L(CHART_LOOK, { kind: 'line', area: true, grad: true, smooth: true })],
+  ['Sparkline', L(CHART_LOOK, { kind: 'line', area: false, smooth: true, axis: false, number: false })],
+];
+
+const SLEEP_LOOK = { style: 'bar', legend: true, total: true, height: 14 };
+const SLEEP_FIELDS = [
+  ['style', 'Style', 'seg', [['bar', 'Blocks'], ['solid', 'One bar'], ['rows', 'Rows']]],
+  ['height', 'Thickness', 'range', 4, 30, 1],
+  ['_show', 'Show', 'toggles', [['total', 'Total'], ['legend', 'Key']]],
+];
+const SLEEP_PRESETS = [
+  ['Blocks', L(SLEEP_LOOK)],
+  ['One bar', L(SLEEP_LOOK, { style: 'solid', height: 10 })],
+  ['Thick', L(SLEEP_LOOK, { height: 26 })],
+  ['Rows', L(SLEEP_LOOK, { style: 'rows', height: 8, legend: false })],
+  ['Minimal', L(SLEEP_LOOK, { style: 'solid', height: 6, legend: false })],
+];
+
 def('stat', {
-  label: 'Stat', cat: 'Health', icon: 'bolt', p: { label: 'Steps', value: '8,412', unit: '', delta: '+12%', icon: 'walk', goal: 0, metric: '', period: 'latest', compare: true, card: true },
-  fields: [...DATA_FIELDS, ['label', 'Label', 'text'], ['value', 'Value', 'text', 'manual'], ['unit', 'Unit', 'text', 'manual'], ['delta', 'Change', 'text', 'manual'], ['compare', 'Compare with 30-day average', 'bool', 'data'], ['goal', 'Goal (0 for none)', 'num'], ['icon', 'Icon', 'icon'], ['card', 'Card', 'bool']],
+  label: 'Stat', cat: 'Health', icon: 'bolt', p: { label: 'Steps', value: '8,412', unit: '', delta: '+12%', icon: 'walk', goal: 0, metric: '', period: 'latest', compare: true, card: true, ...STAT_LOOK },
+  looks: { presets: STAT_PRESETS, fields: STAT_FIELDS, fit: (p) => (p.layout === 'side' ? [220, 90] : [170, 130]) },
+  fields: [...DATA_FIELDS, ['label', 'Label', 'text'], ['value', 'Value', 'text', 'manual'], ['unit', 'Unit', 'text', 'manual'], ['delta', 'Change', 'text', 'manual'], ['compare', 'Compare with 30-day average', 'bool', 'data'], ['goal', 'Goal (0 for none)', 'num'], ['icon', 'Icon', 'icon', { when: (p) => p.iconStyle !== 'none' }], ['card', 'Card', 'bool']],
   r: (n, { b }) => {
     const p = n.p;
     const { value, unit, raw } = dataVal(n);
@@ -266,26 +462,50 @@ def('stat', {
       const avg = metricValue(p.metric, 'avg30');
       if (p.compare && raw != null && avg) { const d = Math.round(((raw - avg) / avg) * 100); delta = `${d >= 0 ? '+' : ''}${d}% vs 30d avg`; }
     }
+    if (!p.showDelta) delta = '';
     const pct = p.goal > 0 ? clamp(Math.round(((raw ?? num(value)) / p.goal) * 100), 0, 100) : null;
-    return `<div class="mk-stat"><div class="mk-stat-top"><span class="mk-tile">${icon(p.icon)}</span><span class="w-label">${esc(p.label)}</span>${pct != null && isRound(b) ? progress(b, pct) : ''}</div>
-      <div class="mk-stat-v"><span class="h">${esc(value)}</span>${unit ? `<small>${esc(unit)}</small>` : ''}</div>
-      ${delta ? `<span class="pill${String(delta).trim().startsWith('-') ? ' neg' : ''}">${esc(delta)}</span>` : ''}${pct != null && !isRound(b) ? progress(b, pct) : ''}</div>`;
+    const style = progOf(b, p);
+    const round = ROUND.has(style);
+    const tile = tileHtml(p, p.icon);
+    const label = p.showLabel ? `<span class="w-label">${esc(p.label)}</span>` : '';
+    const num_ = `<div class="mk-stat-v"><span class="h" style="font-size:var(--t-${p.valueSize || 'h2'})">${esc(value)}</span>${unit ? `<small>${esc(unit)}</small>` : ''}</div>`;
+    const pill = delta ? `<span class="pill${String(delta).trim().startsWith('-') ? ' neg' : ''}">${esc(delta)}</span>` : '';
+    const bar = pct != null ? progress(b, pct, style) : '';
+    if (p.layout === 'side') return `<div class="mk-stat l-side">${tile}<div class="mk-stat-b">${label}${num_}${pill}${round ? '' : bar}</div>${round ? bar : ''}</div>`;
+    if (p.layout === 'center') return `<div class="mk-stat l-center">${tile}${label}${num_}${pill}${bar}</div>`;
+    return `<div class="mk-stat"><div class="mk-stat-top">${tile}${label || '<span class="grow"></span>'}${round ? bar : ''}</div>${num_}${pill}${round ? '' : bar}</div>`;
   },
 });
 def('ring', {
-  label: 'Goal ring', cat: 'Health', icon: 'ring', p: { label: 'Steps', value: '6,200', unit: '', goal: 10000, pct: 62, metric: '', period: 'latest', size: 140, card: true },
+  label: 'Goal ring', cat: 'Health', icon: 'ring', p: { label: 'Steps', value: '6,200', unit: '', goal: 10000, pct: 62, metric: '', period: 'latest', size: 140, card: true, icon: 'walk', ...RING_LOOK },
+  looks: { presets: RING_PRESETS, fields: RING_FIELDS, fit: (p) => [Number(p.size) + 8, Number(p.size) * (p.shape === 'half' ? 0.56 : 1) + (p.labelPos === 'below' ? 28 : 4)] },
   fields: [...DATA_FIELDS, ['label', 'Label', 'text'], ['value', 'Value', 'text', 'manual'], ['unit', 'Unit', 'text', 'manual'], ['pct', 'Filled', 'range', 0, 100, 1, 'manual'], ['goal', 'Goal', 'num', 'data'], ['size', 'Size', 'range', 70, 260, 2], ['card', 'Card', 'bool']],
   r: (n) => {
     const p = n.p;
     const { value, unit, raw } = dataVal(n);
-    const pct = p.metric ? clamp(Math.round(((raw ?? 0) / (p.goal || 1)) * 100), 0, 100) : p.pct;
+    const pct = p.metric ? clamp(Math.round(((raw ?? 0) / (p.goal || 1)) * 100), 0, 100) : Number(p.pct);
     const sub = unit || (p.metric && p.goal ? `of ${Number(p.goal).toLocaleString()}` : '');
-    return `<div class="mk-ring"><div class="mk-ring-g" style="width:${p.size}px;height:${p.size}px"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="43"/><circle class="val" cx="50" cy="50" r="43" pathLength="100" style="stroke-dasharray:${pct} 100"/></svg>
-      <div class="mk-ring-c"><b class="h">${esc(value)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div></div><span class="w-label">${esc(p.label)}</span></div>`;
+    const w = clamp(Number(p.thick) || 7, 1, 24);
+    const r = 50 - w / 2 - (p.glow ? 4 : 1);
+    const half = p.shape === 'half';
+    const vbH = half ? Math.ceil(50 + w / 2 + 2) : 100;
+    const marks = ringMarks({ r, pct, w, p, color: 'var(--acc)', color2: 'var(--acc2)', id: `rg-${n.id}` });
+    const mid = p.center === 'pct' ? `<b class="h">${pct}%</b>`
+      : p.center === 'icon' ? `<span class="mk-ring-ic">${icon(p.icon || 'walk')}</span>`
+        : p.center === 'none' ? '' : `<b class="h">${esc(value)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
+    const inside = p.labelPos === 'inside' ? `<span class="w-label">${esc(p.label)}</span>` : '';
+    return `<div class="mk-ring"><div class="mk-ring-g${half ? ' half' : ''}" style="width:${p.size}px;height:${Math.round((p.size * vbH) / 100)}px"><svg viewBox="0 0 100 ${vbH}">${marks}</svg>
+      <div class="mk-ring-c">${mid}${inside}</div></div>${p.labelPos === 'below' ? `<span class="w-label">${esc(p.label)}</span>` : ''}</div>`;
   },
 });
+const RING_COLS = {
+  accents: ['var(--acc)', 'var(--acc2)', 'var(--acc3)'],
+  mono: ['var(--acc)', 'color-mix(in oklab, var(--acc) 68%, var(--surf))', 'color-mix(in oklab, var(--acc) 42%, var(--surf))'],
+  vivid: ['#FF3B5C', '#8BE33C', '#2FD8E8'],
+};
 def('rings', {
-  label: 'Activity rings', cat: 'Health', icon: 'rings', p: { live: false, move: 72, exercise: 45, stand: 83, moveGoal: 500, exGoal: 30, standGoal: 12, card: true },
+  label: 'Activity rings', cat: 'Health', icon: 'rings', p: { live: false, move: 72, exercise: 45, stand: 83, moveGoal: 500, exGoal: 30, standGoal: 12, card: true, ...RINGS_LOOK },
+  looks: { presets: RINGS_PRESETS, fields: RINGS_FIELDS, fit: (p) => ({ below: [240, 210], rings: [160, 150], split: [300, 130] }[p.layout] || [290, 130]) },
   fields: [['live', 'Use my Lake data', 'bool'], ['move', 'Move %', 'range', 0, 150, 1, 'manual'], ['exercise', 'Exercise %', 'range', 0, 150, 1, 'manual'], ['stand', 'Stand %', 'range', 0, 150, 1, 'manual'], ['moveGoal', 'Move goal (kcal)', 'num', 'live'], ['exGoal', 'Exercise goal (min)', 'num', 'live'], ['standGoal', 'Stand goal (h)', 'num', 'live'], ['card', 'Card', 'bool']],
   r: (n) => {
     const p = n.p;
@@ -297,14 +517,46 @@ def('rings', {
       const st = metricValue('stand_hours');
       vals = [[mv / p.moveGoal * 100, 'Move', `${fmtNum(mv)} / ${p.moveGoal} kcal`], [ex / p.exGoal * 100, 'Exercise', `${fmtNum(ex)} / ${p.exGoal} min`], [st / p.standGoal * 100, 'Stand', `${fmtNum(st)} / ${p.standGoal} h`]];
     }
-    const cols = ['var(--acc)', 'var(--acc2)', 'var(--acc3)'];
-    const circles = vals.map(([v, , ], i) => { const r = 43 - i * 12; const pct = clamp(Number(v) || 0, 0, 100); return `<circle cx="50" cy="50" r="${r}" style="stroke:${cols[i]};opacity:.18"/><circle cx="50" cy="50" r="${r}" pathLength="100" style="stroke:${cols[i]};stroke-dasharray:${pct} 100"/>`; }).join('');
-    return `<div class="mk-rings"><svg viewBox="0 0 100 100">${circles}</svg><div class="mk-rings-l">${vals.map(([v, l, d], i) => `<div><i style="background:${cols[i]}"></i><span class="w-label">${l}</span><b class="h">${Math.round(Number(v) || 0)}%</b>${d ? `<small class="muted-text">${esc(d)}</small>` : ''}</div>`).join('')}</div></div>`;
+    const cols = RING_COLS[p.palette] || RING_COLS.accents;
+    const w = clamp(Number(p.thick) || 9, 2, 16);
+    const gap = clamp(Number(p.gap) || 0, 0, 10);
+    const light = (c) => `color-mix(in oklab, ${c} 45%, #fff)`;
+    const pctOf = (v) => Math.round(Number(v) || 0);
+    if (p.layout === 'split') {
+      const r = 50 - w / 2 - (p.glow ? 4 : 1);
+      return `<div class="mk-rings split">${vals.map(([v, l, d], i) => `<div class="mk-rings-one"><div class="mk-ring-g"><svg viewBox="0 0 100 100">${ringMarks({ r, pct: v, w, p, color: cols[i], color2: light(cols[i]), id: `rs-${n.id}-${i}` })}</svg>
+        <div class="mk-ring-c">${p.showPct ? `<b class="h">${pctOf(v)}%</b>` : ''}</div></div><span class="w-label">${l}</span>${p.showDetail && d ? `<small class="muted-text">${esc(d)}</small>` : ''}</div>`).join('')}</div>`;
+    }
+    const svg = vals.map(([v], i) => ringMarks({ r: Math.max(2, 50 - w / 2 - (p.glow ? 4 : 1) - i * (w + gap)), pct: v, w, p, color: cols[i], color2: light(cols[i]), id: `rr-${n.id}-${i}` })).join('');
+    const legend = p.layout === 'rings' ? '' : `<div class="mk-rings-l">${vals.map(([v, l, d], i) => `<div><i style="background:${cols[i]}"></i><span class="w-label">${l}</span>${p.showPct ? `<b class="h">${pctOf(v)}%</b>` : '<span></span>'}${p.showDetail && d ? `<small class="muted-text">${esc(d)}</small>` : ''}</div>`).join('')}</div>`;
+    return `<div class="mk-rings l-${p.layout}"><svg viewBox="0 0 100 100">${svg}</svg>${legend}</div>`;
   },
 });
+// A line for the chart piece: straight or curved, with or without the fill under it.
+function mkLine(vals, p, id) {
+  const w = 240;
+  const h = 86;
+  const max = Math.max(...vals, 1) * 1.1;
+  const xy = vals.map((v, i) => [(i / Math.max(1, vals.length - 1)) * w, h - (v / max) * (h - 6) - 3]);
+  let d = `M${xy[0][0].toFixed(1)},${xy[0][1].toFixed(1)}`;
+  for (let i = 1; i < xy.length; i++) {
+    const [x, y] = xy[i];
+    if (p.smooth) { const [px, py] = xy[i - 1]; const mx = (px + x) / 2; d += ` C${mx.toFixed(1)},${py.toFixed(1)} ${mx.toFixed(1)},${y.toFixed(1)} ${x.toFixed(1)},${y.toFixed(1)}`; } else d += ` L${x.toFixed(1)},${y.toFixed(1)}`;
+  }
+  const [lx, ly] = xy[xy.length - 1];
+  const stroke = p.grad ? `url(#${id}-s)` : 'var(--acc)';
+  return `<svg class="chart mk-line" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    <defs><linearGradient id="${id}-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${p.grad ? 'var(--acc2)' : 'var(--acc)'};stop-opacity:.34"/><stop offset="1" style="stop-color:var(--acc);stop-opacity:0"/></linearGradient>
+    <linearGradient id="${id}-s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--acc)"/><stop offset="1" style="stop-color:var(--acc2)"/></linearGradient></defs>
+    ${p.area ? `<path d="${d} L${w},${h} L0,${h} Z" fill="url(#${id}-a)" stroke="none"/>` : ''}
+    <path d="${d}" fill="none" style="stroke:${stroke}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    <circle cx="${lx}" cy="${ly}" r="3.5" style="fill:var(--surf);stroke:${p.grad ? 'var(--acc2)' : 'var(--acc)'}" stroke-width="2" vector-effect="non-scaling-stroke"/>
+  </svg>`;
+}
 def('chart', {
-  label: 'Chart', cat: 'Health', icon: 'bars', p: { title: 'Steps', kind: 'bar', values: '6200, 8100, 7400, 9900, 5200, 11200, 8400', value: '8,412', unit: '', metric: '', days: 7, card: true },
-  fields: [['metric', 'Lake data', 'metric'], ['days', 'Days', 'sel', [[7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days']], 'data'], ['title', 'Title', 'text'], ['kind', 'Kind', 'sel', [['bar', 'Bars'], ['line', 'Line']]], ['values', 'Values (commas)', 'text', 'manual'], ['value', 'Big number', 'text', 'manual'], ['unit', 'Unit', 'text', 'manual'], ['card', 'Card', 'bool']],
+  label: 'Chart', cat: 'Health', icon: 'bars', p: { title: 'Steps', values: '6200, 8100, 7400, 9900, 5200, 11200, 8400', value: '8,412', unit: '', metric: '', days: 7, card: true, ...CHART_LOOK },
+  looks: { presets: CHART_PRESETS, fields: CHART_FIELDS, fit: (p) => [260, p.number ? 190 : 130] },
+  fields: [['metric', 'Lake data', 'metric'], ['days', 'Days', 'sel', [[7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days']], 'data'], ['title', 'Title', 'text'], ['values', 'Values (commas)', 'text', 'manual'], ['value', 'Big number', 'text', 'manual'], ['unit', 'Unit', 'text', 'manual'], ['card', 'Card', 'bool']],
   r: (n) => {
     const p = n.p;
     let vals = String(p.values).split(/[,\s]+/).map(Number).filter((x) => !Number.isNaN(x));
@@ -321,24 +573,26 @@ def('chart', {
     }
     if (!vals.length) vals = [0];
     const max = Math.max(...vals, 1);
-    const graph = p.kind === 'line' ? chartSvg(vals.length > 1 ? vals : [vals[0], vals[0]])
-      : `<div class="mk-bars">${vals.map((v, i) => `<i class="${i === vals.length - 1 ? 'on' : ''}" style="height:${Math.max(3, (v / max) * 100)}%"></i>`).join('')}</div>`;
+    const graph = p.kind === 'line' ? mkLine(vals.length > 1 ? vals : [vals[0], vals[0]], p, `ln-${n.id}`)
+      : `<div class="mk-bars b-${p.bars}${p.grad ? ' grad' : ''} hl-${p.highlight}">${vals.map((v, i) => `<i class="${i === vals.length - 1 ? 'on' : ''}" style="height:${Math.max(3, (v / max) * 100)}%"></i>`).join('')}</div>`;
     return `<div class="mk-chart"><div class="w-head"><span class="w-label">${esc(p.title)}</span>${p.metric ? `<span class="mono muted-text">${p.days} days</span>` : ''}</div>
-      <div class="w-num h">${esc(value)}${unit ? `<small>${esc(unit)}</small>` : ''}</div>${graph}${labels.length ? `<div class="w-axis mono">${labels.map((l) => `<span>${esc(l)}</span>`).join('')}</div>` : ''}</div>`;
+      ${p.number ? `<div class="w-num h">${esc(value)}${unit ? `<small>${esc(unit)}</small>` : ''}</div>` : ''}${graph}${p.axis && labels.length ? `<div class="w-axis mono">${labels.map((l) => `<span>${esc(l)}</span>`).join('')}</div>` : ''}</div>`;
   },
 });
 def('metricrow', {
-  label: 'Metric row', cat: 'Health', icon: 'row2', p: { icon: 'scale', label: 'Weight', value: '82.4', unit: 'kg', sub: '', metric: '', period: 'latest' },
-  fields: [...DATA_FIELDS, ['label', 'Label', 'text'], ['sub', 'Detail', 'text'], ['value', 'Value', 'text', 'manual'], ['unit', 'Unit', 'text', 'manual'], ['icon', 'Icon', 'icon']],
+  label: 'Metric row', cat: 'Health', icon: 'row2', p: { icon: 'scale', label: 'Weight', value: '82.4', unit: 'kg', sub: '', metric: '', period: 'latest', ...ICON_LOOK },
+  looks: { presets: ICON_PRESETS, fields: ICON_FIELDS, fit: () => [240, 56] },
+  fields: [...DATA_FIELDS, ['label', 'Label', 'text'], ['sub', 'Detail', 'text'], ['value', 'Value', 'text', 'manual'], ['unit', 'Unit', 'text', 'manual'], ['icon', 'Icon', 'icon', { when: (p) => p.iconStyle !== 'none' }]],
   r: (n) => {
     const { value, unit } = dataVal(n);
     let sub = n.p.sub;
     if (!sub && n.p.metric && S.metrics) sub = `30-day avg ${fmtNum(metricValue(n.p.metric, 'avg30'), n.p.metric)} ${unit}`.trim();
-    return `<div class="lrow mk-mrow"><span class="lic">${icon(n.p.icon)}</span><span class="lt"><b>${esc(n.p.label)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="mk-mv"><b class="h">${esc(value)}</b>${unit ? ` <small>${esc(unit)}</small>` : ''}</span></div>`;
+    return `<div class="lrow mk-mrow">${tileHtml(n.p, n.p.icon, 'lic')}<span class="lt"><b>${esc(n.p.label)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="mk-mv"><b class="h">${esc(value)}</b>${unit ? ` <small>${esc(unit)}</small>` : ''}</span></div>`;
   },
 });
 def('sleep', {
-  label: 'Sleep stages', cat: 'Health', icon: 'moon', p: { live: false, deep: 90, light: 220, rem: 75, awake: 8, card: true },
+  label: 'Sleep stages', cat: 'Health', icon: 'moon', p: { live: false, deep: 90, light: 220, rem: 75, awake: 8, card: true, ...SLEEP_LOOK },
+  looks: { presets: SLEEP_PRESETS, fields: SLEEP_FIELDS, fit: () => [290, 120] },
   fields: [['live', 'Use my Lake data', 'bool'], ['deep', 'Deep (min)', 'num', 'manual'], ['light', 'Light (min)', 'num', 'manual'], ['rem', 'REM (min)', 'num', 'manual'], ['awake', 'Awake (min)', 'num', 'manual'], ['card', 'Card', 'bool']],
   r: (n) => {
     const p = n.p;
@@ -348,9 +602,14 @@ def('sleep', {
     const total = asleep + st.awake || 1;
     const cols = { deep: 'var(--acc)', rem: 'var(--acc2)', light: 'color-mix(in oklab, var(--acc) 40%, var(--surf))', awake: 'color-mix(in oklab, var(--txt) 22%, transparent)' };
     const order = ['awake', 'rem', 'light', 'deep'];
-    return `<div class="mk-sleep"><div class="w-head"><span class="w-label">Sleep</span><span class="h mk-sleep-t">${Math.floor(asleep / 60)}h ${Math.round(asleep % 60)}m</span></div>
-      <div class="mk-sleep-bar">${order.map((k) => `<i style="flex:${st[k] / total};background:${cols[k]}"></i>`).join('')}</div>
-      <div class="mk-sleep-l">${order.map((k) => `<span><i style="background:${cols[k]}"></i>${k === 'rem' ? 'REM' : k[0].toUpperCase() + k.slice(1)} <b class="mono">${Math.round(st[k])}m</b></span>`).join('')}</div></div>`;
+    const name = (k) => (k === 'rem' ? 'REM' : k[0].toUpperCase() + k.slice(1));
+    const h = clamp(Number(p.height) || 14, 2, 40);
+    const bars = p.style === 'rows'
+      ? `<div class="mk-sleep-rows">${order.map((k) => `<div><span>${name(k)}</span><span class="mk-sleep-trk" style="height:${h}px"><i style="width:${((st[k] / total) * 100).toFixed(1)}%;background:${cols[k]}"></i></span><b class="mono">${Math.round(st[k])}m</b></div>`).join('')}</div>`
+      : `<div class="mk-sleep-bar${p.style === 'solid' ? ' solid' : ''}" style="height:${h}px">${order.map((k) => `<i style="flex:${st[k] / total};background:${cols[k]}"></i>`).join('')}</div>`;
+    return `<div class="mk-sleep"><div class="w-head"><span class="w-label">Sleep</span>${p.total ? `<span class="h mk-sleep-t">${Math.floor(asleep / 60)}h ${Math.round(asleep % 60)}m</span>` : ''}</div>
+      ${bars}
+      ${p.legend && p.style !== 'rows' ? `<div class="mk-sleep-l">${order.map((k) => `<span><i style="background:${cols[k]}"></i>${name(k)} <b class="mono">${Math.round(st[k])}m</b></span>`).join('')}</div>` : ''}</div>`;
   },
 });
 
@@ -366,19 +625,31 @@ def('input', { label: 'Input', cat: 'Controls', icon: 'input', p: { label: 'Labe
 def('toggle', { label: 'Toggle', cat: 'Controls', icon: 'toggle', p: { label: 'Setting', on: true }, fields: [['label', 'Label', 'text'], ['on', 'On', 'bool']], r: (n) => `<div class="row-between"><span>${esc(n.p.label)}</span><span class="switch${n.p.on ? ' on' : ''}"><i></i></span></div>` });
 def('chips', { label: 'Chips', cat: 'Controls', icon: 'chips', p: { items: 'All\nTasks\nLinks', active: 0 }, fields: [['items', 'Chips, one per line', 'lines'], ['active', 'Selected (from 0)', 'num']], r: (n) => `<div class="chips">${lines(n.p.items).map((x, i) => `<span class="dchip${i === Number(n.p.active) ? ' on' : ''}">${esc(x)}</span>`).join('')}</div>` });
 def('listrow', {
-  label: 'List row', cat: 'Controls', icon: 'row2', p: { icon: 'calendar', title: 'Row', sub: 'Detail', trailing: '', chevron: true },
-  fields: [['title', 'Title', 'text'], ['sub', 'Detail', 'text'], ['trailing', 'Right side', 'text'], ['icon', 'Icon', 'icon'], ['chevron', 'Arrow', 'bool']],
-  r: (n) => `<div class="lrow"><span class="lic">${icon(n.p.icon)}</span><span class="lt"><b>${esc(n.p.title)}</b>${n.p.sub ? `<small>${esc(n.p.sub)}</small>` : ''}</span>${n.p.trailing ? `<span class="muted-text">${esc(n.p.trailing)}</span>` : ''}${n.p.chevron ? icon('right', 'chev') : ''}</div>`,
+  label: 'List row', cat: 'Controls', icon: 'row2', p: { icon: 'calendar', title: 'Row', sub: 'Detail', trailing: '', chevron: true, ...ICON_LOOK },
+  looks: { presets: ICON_PRESETS, fields: ICON_FIELDS, fit: () => [240, 56] },
+  fields: [['title', 'Title', 'text'], ['sub', 'Detail', 'text'], ['trailing', 'Right side', 'text'], ['icon', 'Icon', 'icon', { when: (p) => p.iconStyle !== 'none' }], ['chevron', 'Arrow', 'bool']],
+  r: (n) => `<div class="lrow">${tileHtml(n.p, n.p.icon, 'lic')}<span class="lt"><b>${esc(n.p.title)}</b>${n.p.sub ? `<small>${esc(n.p.sub)}</small>` : ''}</span>${n.p.trailing ? `<span class="muted-text">${esc(n.p.trailing)}</span>` : ''}${n.p.chevron ? icon('right', 'chev') : ''}</div>`,
 });
 def('image', { label: 'Image', cat: 'Controls', icon: 'image', p: { src: '', height: 180, fit: 'cover' }, fields: [['src', 'Image', 'image'], ['height', 'Height', 'range', 40, 480, 4], ['fit', 'Fit', 'sel', [['cover', 'Fill'], ['contain', 'Whole image']]]], r: (n) => `<div class="mk-img" style="height:${n.p.height}px">${n.p.src ? `<img src="${esc(n.p.src)}" alt="" style="object-fit:${n.p.fit}">` : icon('image')}</div>` });
 def('empty', {
-  label: 'Empty state', cat: 'Controls', icon: 'empty', p: { icon: 'inbox', title: 'Nothing here yet', text: 'Things you add show up here.', button: 'Add one' },
-  fields: [['title', 'Title', 'text'], ['text', 'Text', 'area'], ['button', 'Button (blank for none)', 'text'], ['icon', 'Icon', 'icon']],
-  r: (n, { b }) => `<div class="mk-empty"><span class="mk-tile big">${icon(n.p.icon)}</span><b class="h">${esc(n.p.title)}</b><p class="muted-text">${esc(n.p.text)}</p>${n.p.button ? `<span class="${btnCls(b)}">${esc(n.p.button)}</span>` : ''}</div>`,
+  label: 'Empty state', cat: 'Controls', icon: 'empty', p: { icon: 'inbox', title: 'Nothing here yet', text: 'Things you add show up here.', button: 'Add one', ...ICON_LOOK },
+  looks: { presets: ICON_PRESETS, fields: ICON_FIELDS, fit: () => [240, 200] },
+  fields: [['title', 'Title', 'text'], ['text', 'Text', 'area'], ['button', 'Button (blank for none)', 'text'], ['icon', 'Icon', 'icon', { when: (p) => p.iconStyle !== 'none' }]],
+  r: (n, { b }) => `<div class="mk-empty">${tileHtml(n.p, n.p.icon, 'big')}<b class="h">${esc(n.p.title)}</b><p class="muted-text">${esc(n.p.text)}</p>${n.p.button ? `<span class="${btnCls(b)}">${esc(n.p.button)}</span>` : ''}</div>`,
 });
 
 const CATS_MK = ['Layout', 'Text', 'Navigation', 'Tasks', 'Health', 'Controls'];
 const CARDABLE = new Set(['stat', 'ring', 'rings', 'chart', 'sleep']);
+
+// A piece's props with its defaults under them: pieces saved before a prop existed still draw.
+const P = (n) => ({ ...(MK[n.t]?.p || {}), ...n.p });
+// Which of a piece's designs it matches now (-1 when it's been changed by hand).
+function lookIndex(n) {
+  const lk = MK[n.t]?.looks;
+  if (!lk) return -1;
+  const p = P(n);
+  return lk.presets.findIndex(([, v]) => Object.entries(v).every(([k, x]) => String(p[k] ?? '') === String(x ?? '')));
+}
 
 function N(t, p = {}, s = {}, c) {
   const d = MK[t];
@@ -672,7 +943,7 @@ function nodeHtml(n, ctx, pdir = 'column') {
   if (n.t === 'screen' && ctx.minH) st.push(`min-height:${ctx.minH}px`);
   const cls = ['mk-n', `mkn-${n.t}`];
   if (d.box) cls.push('mk-box', `dir-${boxDir(n)}`);
-  if (n.t === 'card' || (CARDABLE.has(n.t) && n.p.card)) cls.push('card');
+  if (n.t === 'card' || (CARDABLE.has(n.t) && P(n).card)) cls.push('card');
   if (ctx.sel === n.id) cls.push('sel');
   let inner;
   if (d.box) {
@@ -683,7 +954,12 @@ function nodeHtml(n, ctx, pdir = 'column') {
     const title = n.t === 'card' && n.p.title ? `<div class="h mk-cardtitle">${esc(n.p.title)}</div>` : '';
     inner = title + (kids || (ctx.edit ? `<div class="mk-drop">${n.t === 'screen' ? 'Drag pieces here' : 'Drop pieces here'}</div>` : ''));
   } else {
-    try { inner = d.r(n, ctx); } catch (err) { inner = `<span class="muted-text">${esc(d.label)}</span>`; console.warn(err); }
+    try { inner = d.r({ ...n, p: P(n) }, ctx); } catch (err) { inner = `<span class="muted-text">${esc(d.label)}</span>`; console.warn(err); }
+    if (ctx.edit && ctx.sel === n.id && d.looks) {
+      const i = lookIndex(n);
+      const count = d.looks.presets.length;
+      inner += `<div class="mk-lookbar"><button data-mk="look-prev" title="Previous design ([)">${icon('left')}</button><span>${i >= 0 ? `${esc(d.looks.presets[i][0])} <small>${i + 1}/${count}</small>` : 'Custom'}</span><button data-mk="look-next" title="Next design (])">${icon('right')}</button></div>`;
+    }
   }
   return `<div class="${cls.join(' ')}" data-nid="${n.id}"${st.length ? ` style="${st.join(';')}"` : ''}>${inner}</div>`;
 }
@@ -820,13 +1096,18 @@ function fieldHtml(n, f) {
   if (cond === 'manual' && bound) return '';
   if (cond === 'data' && !n.p.metric) return '';
   if (cond === 'live' && !n.p.live) return '';
-  const v = n.p[key];
+  const all = P(n);
+  const when = f.find((x) => x && typeof x === 'object' && !Array.isArray(x))?.when;
+  if (when && !when(all)) return '';
+  const v = all[key];
   const name = `data-prop="${key}"`;
   switch (kind) {
     case 'text': return `<label class="mk-f"><span>${label}</span><input ${name} value="${esc(v)}" autocomplete="off"></label>`;
     case 'area': case 'lines': return `<label class="mk-f"><span>${label}</span><textarea ${name} rows="${kind === 'lines' ? Math.max(3, lines(v).length + 1) : 3}">${esc(v)}</textarea></label>`;
     case 'num': return `<label class="mk-f"><span>${label}</span><input ${name} type="number" value="${esc(v)}"></label>`;
     case 'range': return `<label class="mk-f"><span>${label}<output>${v}</output></span><input ${name} type="range" min="${f[3]}" max="${f[4]}" step="${f[5]}" value="${v}"></label>`;
+    case 'seg': return `<div class="mk-f"><span>${label}</span><div class="mk-seg">${f[3].map(([val, l]) => `<button data-seg="${key}" data-v="${esc(val)}" class="${String(val) === String(v ?? '') ? 'on' : ''}">${esc(l)}</button>`).join('')}</div></div>`;
+    case 'toggles': return `<div class="mk-f"><span>${label}</span><div class="mk-togs">${f[3].map(([k, l]) => `<button data-tog="${k}" class="${all[k] ? 'on' : ''}">${icon(all[k] ? 'check' : 'plus')}${esc(l)}</button>`).join('')}</div></div>`;
     case 'bool': return `<label class="mk-f mk-bool"><input ${name} type="checkbox"${v ? ' checked' : ''}><span>${label}</span></label>`;
     case 'sel': return `<label class="mk-f"><span>${label}</span><select ${name}>${f[3].map(([val, l]) => `<option value="${val}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
     case 'period': return `<label class="mk-f"><span>${label}</span><select ${name}>${[['latest', 'Latest day'], ['yesterday', 'The day before'], ['avg7', '7-day average'], ['avg30', '30-day average']].map(([val, l]) => `<option value="${val}"${val === (v || 'latest') ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
@@ -847,6 +1128,38 @@ function fieldHtml(n, f) {
     }
     default: return '';
   }
+}
+
+// The piece drawn in each of its designs, to click; then the switches that make them.
+function looksHtml(mk, n) {
+  const d = MK[n.t];
+  const lk = d.looks;
+  const b = mockBs(mk);
+  const cur = lookIndex(n);
+  const p0 = P(n);
+  const tiles = lk.presets.map(([name, v], i) => {
+    const p = { ...p0, ...v };
+    // Drawn at its own size, then shrunk to fit the tile.
+    const card = CARDABLE.has(n.t) && p.card;
+    const [w, h] = lk.fit(p).map((x) => x + (card ? 36 : 0));
+    const k = Math.min(1, 111 / w, 70 / h);
+    let html;
+    try { html = d.r({ ...n, id: `${n.id}-l${i}`, p }, { b }); } catch { html = ''; }
+    return `<button class="mk-look${i === cur ? ' on' : ''}" data-look="${i}" title="${esc(name)}"><div class="mk-look-prev"><div class="${card ? 'card' : ''}" style="width:${w}px;transform:scale(${k.toFixed(3)})">${html}</div></div><span>${esc(name)}</span></button>`;
+  }).join('');
+  const fields = lk.fields.map((f) => fieldHtml(n, f)).join('');
+  return `<div class="mk-group mk-looks-g"><div class="mk-group-h">${icon('sparkle')}Design<span class="grow"></span><span class="mk-look-n">${cur >= 0 ? `${cur + 1} of ${lk.presets.length}` : 'Custom'}</span></div>
+    <div class="ds mode-${mk.metadata.mode} mk-looks" style="${mkVars(mk)}">${tiles}</div>
+    ${fields ? `<details class="mk-fine"${S.mfine ? ' open' : ''}><summary>Fine-tune</summary><div class="mk-fine-in">${fields}</div></details>` : ''}
+  </div>`;
+}
+function cycleLook(n, by) {
+  const lk = MK[n?.t]?.looks;
+  if (!lk) return;
+  const count = lk.presets.length;
+  const i = lookIndex(n);
+  const next = i < 0 ? (by > 0 ? 0 : count - 1) : (i + by + count) % count;
+  change(() => Object.assign(n.p, lk.presets[next][1]));
 }
 
 const ALIGNS = [['', 'Stretch'], ['flex-start', 'Start'], ['center', 'Center'], ['flex-end', 'End']];
@@ -887,9 +1200,11 @@ function inspectorHtml(mk) {
       <button class="icon-btn sm" data-mk="wrap" title="Put it in a box">${icon('card')}</button>
       <span class="grow"></span><button class="icon-btn sm danger" data-mk="delete" title="Delete">${icon('trash')}</button></div>`;
   const fields = d.fields.map((f) => fieldHtml(n, f)).join('');
+  const look = d.looks ? looksHtml(mk, n) : '';
   const dataNote = n.p.metric || n.p.live ? `<p class="mk-note">${icon('pulse')}Showing your own numbers from Lake.</p>` : '';
   return `<aside class="mk-insp">
     <div class="mk-crumbs">${crumbs}</div>
+    ${look}
     <div class="mk-group"><div class="mk-group-h">${icon(d.icon || 'col')}${esc(d.label)}</div>${dataNote}${fields || (n === root ? '<p class="hint small">The whole screen. Pick a piece on it to change that piece.</p>' : '')}${acts}</div>
     ${spacingHtml(n)}
     <div class="mk-group"><div class="mk-group-h">Layers</div><div class="mk-layers">${layersHtml(root)}</div></div>
@@ -919,10 +1234,18 @@ $('#side-nav').addEventListener('click', (e) => {
 $('#studio').addEventListener('click', (e) => {
   if (S.top !== 'mockups') return;
   const mk = curMockup();
-  const el = e.target.closest('[data-mk],[data-sel],[data-icon],[data-color],[data-img],[data-sp-reset]');
+  const el = e.target.closest('[data-mk],[data-sel],[data-icon],[data-color],[data-img],[data-sp-reset],[data-look],[data-seg],[data-tog]');
   if (!el) return;
   if (el.dataset.sel !== undefined) return select(el.dataset.sel);
   const n = inspNode();
+  if (el.dataset.look !== undefined) return change(() => Object.assign(n.p, MK[n.t].looks.presets[Number(el.dataset.look)][1]));
+  if (el.dataset.seg !== undefined) {
+    const key = el.dataset.seg;
+    const def0 = MK[n.t].p[key];
+    const v = typeof def0 === 'number' ? Number(el.dataset.v) : typeof def0 === 'boolean' ? el.dataset.v === 'true' : el.dataset.v;
+    return change(() => { n.p[key] = v; });
+  }
+  if (el.dataset.tog !== undefined) return change(() => { n.p[el.dataset.tog] = !P(n)[el.dataset.tog]; });
   if (el.dataset.icon !== undefined) return change(() => { n.p[el.dataset.key || 'icon'] = el.dataset.icon; });
   if (el.dataset.color !== undefined) return change(() => { n.p[el.dataset.key] = el.dataset.color; });
   if (el.dataset.img !== undefined) return change(() => { n.p.src = el.dataset.img; });
@@ -938,6 +1261,8 @@ $('#studio').addEventListener('click', (e) => {
     case 'redo': return undoRedo(true);
     case 'preview': S.mprev = !S.mprev; return renderMockups();
     case 'menu': return mockupMenu(el, mk);
+    case 'look-prev': return cycleLook(selNode(), -1);
+    case 'look-next': return cycleLook(selNode(), 1);
     case 'up': return nudge(S.msel, -1);
     case 'down': return nudge(S.msel, 1);
     case 'dup': return duplicateNode(S.msel);
@@ -951,6 +1276,7 @@ $('#studio').addEventListener('click', (e) => {
     default:
   }
 });
+$('#studio').addEventListener('toggle', (e) => { if (e.target.classList?.contains('mk-fine')) S.mfine = e.target.open; }, true);
 $('#studio').addEventListener('dblclick', (e) => {
   if (!inMockup() || !e.target.closest('.mk-device.editing')) return;
   const f = $('.mk-insp .mk-f input:not([type=checkbox]):not([type=range]):not([type=color]), .mk-insp .mk-f textarea');
@@ -1034,6 +1360,7 @@ document.addEventListener('keydown', (e) => {
   if (mod && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); return undoRedo(true); }
   if (typing) return;
   if (mod && e.key.toLowerCase() === 'd' && S.msel) { e.preventDefault(); return duplicateNode(S.msel); }
+  if ((e.key === '[' || e.key === ']') && !mod && S.msel) { e.preventDefault(); return cycleLook(selNode(), e.key === ']' ? 1 : -1); }
   if ((e.key === 'Backspace' || e.key === 'Delete') && S.msel) { e.preventDefault(); return removeNode(S.msel); }
   if (e.key === 'Escape' && S.msel) {
     const mk = curMockup();
@@ -1115,6 +1442,7 @@ function endDrag() {
 }
 document.addEventListener('pointerdown', (e) => {
   if (!inMockup() || e.button !== 0) return;
+  if (e.target.closest('.mk-lookbar')) return;
   const piece = e.target.closest('.mk-piece');
   let node = !S.mprev && e.target.closest('.mk-device.editing [data-nid]');
   if (!piece && !node) return;

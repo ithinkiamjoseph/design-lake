@@ -1,7 +1,7 @@
 // Keeps the app shell available offline. Lake data, fonts and the Inspiration
 // section (Lake Links, which has its own worker) always come from the network.
-const CACHE = 'lake-design-v2';
-const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'mockups.js', 'config.js', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-192.png'];
+const CACHE = 'lake-design-v3';
+const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'mockups.js', 'words.js', 'config.js', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-192.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));

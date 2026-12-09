@@ -11,6 +11,7 @@ const { url: SB, key: KEY } = window.LAKE;
 const SESSION_KEY = 'lake-design.session';
 const REC_COLS = 'id,type,title,metadata,created_at,updated_at';
 const SECTIONS = [
+  ['words', 'Words'],
   ['type', 'Typography'],
   ['color', 'Color'],
   ['buttons', 'Buttons'],
@@ -18,7 +19,7 @@ const SECTIONS = [
   ['mood', 'Mood board'],
   ['board', 'Put together'],
 ];
-const SECTION_ICON = { type: 'type', color: 'drop', buttons: 'button', components: 'layers', mood: 'image', board: 'grid' };
+const SECTION_ICON = { words: 'sparkle', type: 'type', color: 'drop', buttons: 'button', components: 'layers', mood: 'image', board: 'grid' };
 const LOCKABLE = ['type', 'color', 'buttons', 'components'];
 
 const S = {
@@ -94,11 +95,11 @@ const ROLE_DEFAULT = { accent: '#FF5A36', background: '#F5F3EE', surface: '#FFFF
 function defaults() {
   return {
     fonts: [],
-    type: { heading: 'Fraunces', headingWeight: 600, body: 'Inter', bodyWeight: 400, mono: 'JetBrains Mono', monoWeight: 400, base: 16, scale: 1.25, tracking: -0.02, leading: 1.55 },
+    type: { heading: 'Fraunces', headingWeight: 600, body: 'Inter', bodyWeight: 400, mono: 'JetBrains Mono', monoWeight: 400, base: 16, scale: 1.25, tracking: -0.02, leading: 1.55, roles: normRoles() },
     colors: ROLES.map((role) => ({ hex: ROLE_DEFAULT[role], role })),
     gradients: [],
     buttons: { style: 'flat', radius: 10, size: 'md', case: 'sentence' },
-    components: { radius: 14, shadow: 'soft', density: 'regular', border: 'hairline', card: 'elevated', check: 'rounded', done: 'strike', progress: 'bar' },
+    components: { radius: 14, shadow: 'soft', density: 'regular', border: 'hairline', card: 'elevated', check: 'rounded', done: 'strike', progress: 'bar', ...CB, taskLines: 'none', taskSpace: 'regular', tagStyle: 'soft', dueStyle: 'accent' },
     dark: { background: '#1C1C1F', lift: 0.05, accent: '' },
     locks: {},
   };
@@ -109,11 +110,12 @@ function norm(m) {
   return {
     ...m,
     fonts: Array.isArray(m.fonts) ? m.fonts : d.fonts,
-    type: { ...d.type, ...(m.type || {}) },
+    type: { ...d.type, ...(m.type || {}), roles: normRoles(m.type?.roles) },
     colors: Array.isArray(m.colors) && m.colors.length ? m.colors : d.colors,
     gradients: Array.isArray(m.gradients) ? m.gradients : [],
     buttons: { ...d.buttons, ...(m.buttons || {}) },
-    components: { ...d.components, ...(m.components || {}) },
+    // Brainstorms from before the checkbox switches get the ones of their style.
+    components: { ...d.components, ...(m.components?.check ? CHECK_PRESETS[m.components.check] || {} : {}), ...(m.components || {}) },
     dark: { ...d.dark, ...(m.dark || {}) },
     locks: { ...(m.locks || {}) },
   };
@@ -139,6 +141,11 @@ const SEED_FONTS = [
   ['Dancing Script', 'Handwriting', R(400, 700)],
   ['JetBrains Mono', 'Monospace', R(100, 800)],
   ['Libre Baskerville', 'Serif', { weights: [400, 700] }],
+  ['Nunito', 'Sans Serif', R(200, 1000)],
+  ['Montserrat', 'Sans Serif', R(100, 900)],
+  ['Cormorant Garamond', 'Serif', R(300, 700)],
+  ['Poppins', 'Sans Serif', { weights: [100, 200, 300, 400, 500, 600, 700, 800, 900] }],
+  ['Shrikhand', 'Display', { weights: [400] }],
 ].map(([family, category, w]) => ({ family, category, weights: w.weights || [], range: w.range || null, seed: true }));
 
 const COMBOS = [
@@ -151,7 +158,56 @@ const COMBOS = [
   { name: 'Statement', heading: 'Syne', hw: 700, body: 'Outfit', bw: 400, tracking: -0.02 },
   { name: 'Diary', heading: 'Dancing Script', hw: 700, body: 'Lora', bw: 400, tracking: 0 },
   { name: 'Technical', heading: 'JetBrains Mono', hw: 700, body: 'IBM Plex Sans', bw: 400, tracking: -0.04 },
+  // Used by Words (words.js).
+  { name: 'Soft', heading: 'Nunito', hw: 800, body: 'Nunito', bw: 400, tracking: -0.01 },
+  { name: 'Luxe', heading: 'Cormorant Garamond', hw: 600, body: 'Montserrat', bw: 400, tracking: 0 },
+  { name: 'Geometric', heading: 'Poppins', hw: 600, body: 'Poppins', bw: 400, tracking: -0.02 },
+  { name: 'Steady', heading: 'Manrope', hw: 700, body: 'Inter', bw: 400, tracking: -0.02 },
+  { name: 'Retro', heading: 'Shrikhand', hw: 400, body: 'DM Sans', bw: 400, tracking: 0 },
 ];
+
+// Text styles beyond heading, body and mono. Each starts out using its base
+// style's font (font: '') so it follows a new pair, until a font is picked for it.
+// [key, name, what it's for, base style, which extra controls it has]
+const TEXT_ROLES = [
+  ['display', 'Display', 'Hero titles', 'heading', { size: true }],
+  ['heading', 'Heading', 'Page and section titles'],
+  ['sub', 'Subheading', 'Card titles and H3', 'heading'],
+  ['body', 'Body', 'Paragraphs and rows'],
+  ['label', 'Labels', 'Buttons, tabs, chips, fields', 'body', { size: true }],
+  ['meta', 'Metadata', 'Dates, counts, captions, tags', 'body', { size: true }],
+  ['overline', 'Overline', 'Small text above titles', 'mono', { size: true }],
+  ['num', 'Numbers', 'Stats and big figures', 'heading', { tabular: true }],
+  ['mono', 'Mono', 'Code and times'],
+];
+const BASE_ROLES = ['heading', 'body', 'mono'];
+const ROLE_DEFAULTS = { display: {}, sub: {}, label: { weight: 600 }, meta: {}, overline: { case: 'upper', tracking: 0.12 }, num: { tabular: true } };
+const ROLE_BLANK = { font: '', weight: '', tracking: '', size: '', case: '', italic: false, tabular: false };
+const ROLE_TAG = { heading: 'H', body: 'B', mono: 'M', display: 'D', sub: 'S', label: 'L', meta: 'Mt', overline: 'O', num: 'N' };
+function normRoles(r = {}) {
+  const out = {};
+  for (const k of Object.keys(ROLE_DEFAULTS)) out[k] = { ...ROLE_BLANK, ...ROLE_DEFAULTS[k], ...(r[k] || {}) };
+  return out;
+}
+const roleInfo = (k) => TEXT_ROLES.find((x) => x[0] === k);
+const baseFont = (t, k) => ({ heading: t.heading, body: t.body, mono: t.mono }[k]);
+const baseWeight = (t, k) => Number({ heading: t.headingWeight, body: t.bodyWeight, mono: t.monoWeight || 400 }[k]);
+// What a text style comes to: its own settings, else its base style's.
+function textRole(t, k) {
+  if (BASE_ROLES.includes(k)) return { ...ROLE_BLANK, font: baseFont(t, k), weight: baseWeight(t, k), tracking: k === 'heading' ? t.tracking : 0, linked: false };
+  const r = (t.roles || normRoles())[k];
+  const base = roleInfo(k)[3];
+  const font = r.font || baseFont(t, base);
+  const weight = r.weight !== '' && r.weight != null ? Number(r.weight) : r.font ? nearestWeight(font, baseWeight(t, base)) : baseWeight(t, base);
+  const tracking = r.tracking !== '' && r.tracking != null ? Number(r.tracking) : base === 'heading' ? t.tracking : 0;
+  return { ...r, font, weight, tracking, base, linked: !r.font };
+}
+// The size a style is drawn at when none is set.
+function roleSizeAuto(t, k) {
+  if (k === 'display') return Math.round(t.base * t.scale ** 5);
+  if (k === 'label') return Math.round(t.base * 0.94);
+  return Math.round(t.base / t.scale);
+}
 
 const CATS = ['All', 'Sans Serif', 'Serif', 'Display', 'Handwriting', 'Monospace'];
 const FALLBACK = { Serif: 'Georgia, serif', Monospace: 'ui-monospace, Menlo, monospace', Handwriting: 'cursive', Display: 'system-ui, sans-serif' };
@@ -409,12 +465,30 @@ function tokens(b, { trial = null, mode = 'light' } = {}) {
     '--card-bg': card === 'outlined' ? 'transparent' : surf,
     '--card-bw': card === 'filled' ? '0px' : `${Math.max(1, BORDER[c.border] ?? 1)}px`,
     '--dark': dark ? 1 : 0,
+    ...roleTokens(t),
+    ...checkTokens(c),
   };
+}
+function roleTokens(t) {
+  const out = {};
+  for (const [k] of TEXT_ROLES) {
+    if (BASE_ROLES.includes(k)) continue;
+    const r = textRole(t, k);
+    out[`--f-${k}`] = stack(r.font);
+    out[`--fw-${k}`] = r.weight;
+    out[`--tr-${k}`] = `${r.tracking}em`;
+    out[`--fst-${k}`] = r.italic ? 'italic' : 'normal';
+    out[`--fv-${k}`] = r.case === 'smallcaps' ? 'all-small-caps' : 'normal';
+    if (r.case === 'upper' || r.case === 'lower') out[`--tt-${k}`] = r.case === 'upper' ? 'uppercase' : 'lowercase';
+    if (r.size !== '' && r.size != null) out[`--fs-${k}`] = `${r.size}px`;
+    if (k === 'num') out['--fnum'] = r.tabular ? 'tabular-nums' : 'normal';
+  }
+  return out;
 }
 const styleVars = (b, opts) => Object.entries(tokens(b, opts)).map(([k, v]) => `${k}:${String(v).replace(/"/g, "'")}`).join(';');
 function loadBrainstormFonts(b) {
   const t = b.metadata.type;
-  [t.heading, t.body, t.mono].forEach(loadFont);
+  [t.heading, t.body, t.mono, ...Object.values(t.roles || {}).map((r) => r.font).filter(Boolean)].forEach(loadFont);
 }
 
 // ---------- Lake ----------
@@ -595,7 +669,8 @@ async function createBrainstorm(title, from = null) {
     });
     const b = adopt(row);
     S.list.unshift(b);
-    location.hash = `#/b/${b.id}/type`;
+    // A new one starts with words for what it is; a copy goes straight to its type.
+    location.hash = `#/b/${b.id}/${from ? 'type' : 'words'}`;
   } catch (err) { toast(err.message); }
 }
 
@@ -783,7 +858,8 @@ function homeHtml() {
 // ---------- A brainstorm ----------
 
 const HINT = {
-  type: 'Click a font to use it for the role you pick. The pairs above set both at once.',
+  words: '',
+  type: 'Pick a text style, then click a font to use it for that style.',
   color: 'Click a palette color to explore it. Click a suggestion to try it as the accent; + saves it.',
   buttons: 'One button language for every app, drawn with your accent and fonts.',
   components: 'The feel of cards, inputs and controls, plus task checkboxes and progress.',
@@ -819,6 +895,7 @@ const ctlCol = (b, key, inner) => `<aside class="ws-ctl">${HINT[key] ? `<p class
 
 function sectionHtml(b) {
   switch (S.section) {
+    case 'words': return wordsHtml(b);
     case 'type': return typeHtml(b);
     case 'color': return colorHtml(b);
     case 'buttons': return buttonsHtml(b);
@@ -840,28 +917,26 @@ const FMT = {
   'buttons.radius': (v) => (Number(v) >= 40 ? 'pill' : `${v}px`),
   'components.radius': (v) => `${v}px`,
   'dark.lift': (v) => `+${Math.round(Number(v) * 100)}`,
+  'role.size': (v) => `${v}px`,
+  'role.tracking': (v) => `${Number(v).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}em`,
+  'components.cbRadius': (v) => (Number(v) >= 50 ? 'circle' : `${v}%`),
+  'components.cbBorder': (v) => `${v}px`,
+  'components.cbSize': (v) => `${Number(v).toFixed(2)}em`,
+  'components.cbMarkW': (v) => Number(v).toFixed(1),
 };
 
 // ---------- Typography ----------
 
 function typeHtml(b) {
   const t = b.metadata.type;
-  const combos = COMBOS.map((c) => {
-    [c.heading, c.body].forEach(loadFont);
-    const on = c.heading === t.heading && c.body === t.body && c.hw === t.headingWeight;
-    return `<button class="combo${on ? ' on' : ''}" data-act="combo" data-name="${c.name}" style="color:${roleIn(b, 'text')};background:${roleIn(b, 'surface')}">
-      <span class="combo-tag">${c.name}</span>
-      <span class="combo-h" style="font-family:${esc(stack(c.heading))};font-weight:${c.hw};letter-spacing:${c.tracking}em">Notes from the lake</span>
-      <span class="combo-b" style="font-family:${esc(stack(c.body))};font-weight:${c.bw};color:${roleIn(b, 'muted')}">A calm place for the things you keep.</span>
-    </button>`;
-  }).join('');
-  const roleFont = { heading: t.heading, body: t.body, mono: t.mono }[S.role];
-  const roleWeight = { heading: t.headingWeight, body: t.bodyWeight, mono: t.monoWeight }[S.role];
+  const cr = textRole(t, S.role);
+  const roleFont = cr.font;
+  const roleWeight = cr.weight;
   const weights = weightsOf(roleFont).map((w) => `<button class="wchip${w === Number(roleWeight) ? ' on' : ''}" data-act="weight" data-w="${w}" style="font-family:${esc(stack(roleFont))};font-weight:${w}">${w}</button>`).join('');
   const fonts = allFonts().filter((f) => S.cat === 'All' || f.category === S.cat);
   const own = new Set(b.metadata.fonts.map((f) => f.family));
   const cards = fonts.map((f) => {
-    const tags = [t.heading === f.family && 'H', t.body === f.family && 'B', t.mono === f.family && 'M'].filter(Boolean);
+    const tags = TEXT_ROLES.filter(([k]) => (BASE_ROLES.includes(k) ? baseFont(t, k) === f.family : t.roles[k].font === f.family)).map(([k]) => ROLE_TAG[k]);
     const n = weightsOf(f.family).length;
     return `<div class="font-card${roleFont === f.family ? ' on' : ''}" role="button" tabindex="0" data-act="pick-font" data-family="${esc(f.family)}">
       <span class="fc-aa" style="font-family:${esc(stack(f.family))}">Aa</span>
@@ -872,14 +947,22 @@ function typeHtml(b) {
     </div>`;
   }).join('');
   return `<div class="ws-stage">
-      <div class="combos" aria-label="Font pairs">${combos}</div>
       ${stage(b, 'type')}
     </div>
     ${ctlCol(b, 'type', `
       <div class="panel">
-        <div class="panel-row"><span class="ctl-label">A click sets the</span>${choice('ui.role', S.role, [['heading', 'Heading'], ['body', 'Body'], ['mono', 'Mono']])}
-          <button class="icon-btn sm" data-act="shuffle" title="Surprise me: a random popular font for this role" aria-label="Surprise me">${icon('shuffle')}</button></div>
-        <div class="ctl-label">${esc(roleFont)} weights</div><div class="wchips">${weights}</div>
+        <div class="panel-title">Text styles<span class="grow"></span><span class="dim small">A font click sets the one picked</span></div>
+        <div class="ts-list">${TEXT_ROLES.map(([k, name, what]) => {
+    const r = textRole(t, k);
+    return `<button class="ts-row${S.role === k ? ' on' : ''}" data-act="role" data-role="${k}"><span class="ts-row-t"><b>${name}</b><small>${what}</small></span>
+            <span class="ts-row-f" style="font-family:${esc(stack(r.font))};font-weight:${r.weight}${r.italic ? ';font-style:italic' : ''}">${esc(r.font)}<small>${r.weight}${r.linked ? ` · as ${r.base}` : ''}</small></span></button>`;
+  }).join('')}</div>
+      </div>
+      ${roleEditor(t)}
+      <div class="panel">
+        <div class="panel-row"><span class="ctl-label">${esc(roleFont)} weights</span><span class="grow"></span>
+          <button class="icon-btn sm" data-act="shuffle" title="Surprise me: a random popular font for this style" aria-label="Surprise me">${icon('shuffle')}</button></div>
+        <div class="wchips">${weights}</div>
       </div>
       <div class="panel sliders">
         ${slider('Base size', 'type.base', t.base, 12, 22, 1, FMT['type.base'])}
@@ -897,24 +980,60 @@ function typeHtml(b) {
       </div>`)}`;
 }
 
+// The picked style's own settings: its font link, size, spacing, case and slant.
+function roleEditor(t) {
+  const k = S.role;
+  if (BASE_ROLES.includes(k)) return '';
+  const [, name, , base, extra = {}] = roleInfo(k);
+  const r = textRole(t, k);
+  const path = (x) => `type.roles.${k}.${x}`;
+  const reset = (x) => (t.roles[k][x] !== '' && t.roles[k][x] !== (ROLE_DEFAULTS[k][x] ?? '') ? `<button class="icon-btn xs" data-act="role-reset" data-key="${x}" title="Back to automatic">${icon('x')}</button>` : '');
+  const size = extra.size ? `<div class="ts-sl">${slider('Size', path('size'), r.size === '' ? roleSizeAuto(t, k) : r.size, 9, k === 'display' ? 96 : 28, 1, (v) => `${v}px`)}${reset('size')}</div>` : '';
+  return `<div class="panel ts-edit">
+    <div class="panel-title">${name}</div>
+    <div class="panel-row"><span class="ctl-label">Font</span>${r.linked ? `<span class="chip on">Same as ${base}</span><span class="dim small">Click a font below to give it its own.</span>`
+    : `<b class="ts-own">${esc(r.font)}</b><button class="btn xs" data-act="role-link">Use the ${base} font</button>`}</div>
+    ${size}
+    <div class="ts-sl">${slider('Letter spacing', path('tracking'), r.tracking, -0.08, 0.3, 0.005, FMT['type.tracking'])}${reset('tracking')}</div>
+    <div class="slider"><span class="sl-label">Case</span>${choice(path('case'), r.case, [['', 'As typed'], ['upper', 'UPPER'], ['lower', 'lower'], ['smallcaps', 'Small caps']])}</div>
+    <div class="slider"><span class="sl-label">Slant</span>${choice(path('italic'), String(!!r.italic), [['false', 'Upright'], ['true', 'Italic']])}</div>
+    ${extra.tabular ? `<div class="slider"><span class="sl-label">Figures</span>${choice(path('tabular'), String(!!r.tabular), [['true', 'Even width'], ['false', 'Natural']])}</div>` : ''}
+  </div>`;
+}
+
 function typeStage(b) {
   const t = b.metadata.type;
   const ladder = [['Display', '--t-d', 5], ['H1', '--t-h1', 4], ['H2', '--t-h2', 3], ['H3', '--t-h3', 2], ['Lead', '--t-lead', 1], ['Body', '--base', 0], ['Small', '--t-sm', -1]]
     .map(([n, v, k]) => `<div class="ladder-row"><span class="mono">${n} · ${Math.round(t.base * t.scale ** k)}px</span><span class="${k > 0 ? 'h' : ''}" style="font-size:var(${v})">${k > 1 ? 'Quiet water' : 'The lake keeps what you give it.'}</span></div>`).join('');
+  const sample = { display: 'Quiet water', heading: 'Notes from the lake', sub: 'Projects this week', body: 'The lake keeps what you give it.', label: 'Save · Overview · All', meta: 'Dec 9 · 3 tasks · 4 min read', overline: 'Section', num: '8,412 · 68% · 12:40', mono: 'git main · 09:41' };
+  const cls = { display: 't-display', heading: 'h', sub: 'h t-sub', body: '', label: 't-label', meta: 't-meta', overline: 't-overline', num: 't-num', mono: 'mono' };
+  const roles = TEXT_ROLES.map(([k, name]) => {
+    const r = textRole(t, k);
+    const style = k === 'display' ? 'font-size:var(--t-h2)' : k === 'heading' ? 'font-size:var(--t-h3)' : k === 'sub' || k === 'num' ? 'font-size:var(--t-lead)' : '';
+    return `<div class="ts-role"><span class="mono">${name} · ${esc(r.font)} ${r.weight}</span><span class="${cls[k]}" style="${style}">${sample[k]}</span></div>`;
+  }).join('');
   return `<div class="spec">
     <div class="spec-page">
       <div class="eyebrow mono">Lake · Journal · No. 12</div>
-      <h1 class="h" style="font-size:var(--t-h1)">Notes from the quiet lake</h1>
+      <h1 class="h t-display">Notes from the quiet lake</h1>
+      <div class="t-meta muted-text">Wednesday, December 9 · 4 min read · Journal</div>
       <p class="lede">A design language for small, personal apps: calm, legible, and a little warm.</p>
       <p>Everything you capture lands in one place. Tasks, links, people and places sit side by side, and each app is a different window onto the same water. Good type makes that feel like one home rather than many rooms.</p>
-      <h3 class="h" style="font-size:var(--t-h3)">What it should feel like</h3>
+      <h3 class="h t-sub" style="font-size:var(--t-h3)">What it should feel like</h3>
       <p>Quick to read on a phone at night, unhurried on a big screen. Numbers line up: <span class="mono">12:40 · 3 tasks · 68%</span>.</p>
+      <div class="ts-nums">
+        <div><span class="t-num" style="font-size:var(--t-h2)">8,412</span><span class="w-label">steps today</span></div>
+        <div><span class="t-num" style="font-size:var(--t-h2)">68%</span><span class="w-label">of the goal</span></div>
+        <div><span class="t-num" style="font-size:var(--t-h2)">7h 40m</span><span class="w-label">asleep</span></div>
+      </div>
+      <div class="ts-ui">
+        <div class="tabs"><span class="on">Overview</span><span>Activity</span><span>Notes</span></div>
+        <div class="scene-row"><span class="${btnCls(b)}">Save note</span><span class="${btnCls(b, 'sec')}">Cancel</span><span class="dchip on">All</span><span class="dchip">Tasks</span><span class="tag">garden</span></div>
+      </div>
     </div>
     <div class="spec-side">
       <div class="aa-pair"><span class="h aa">Aa</span><span class="aa aa-b">Aa</span></div>
-      <div class="fam"><b>${esc(t.heading)}</b> ${t.headingWeight} · heading</div>
-      <div class="fam"><b>${esc(t.body)}</b> ${t.bodyWeight} · body</div>
-      <div class="fam"><b>${esc(t.mono)}</b> · mono</div>
+      <div class="ts-roles">${roles}</div>
       <div class="ladder">${ladder}</div>
     </div>
   </div>`;
@@ -1038,10 +1157,48 @@ const iconsCard = () => `<div class="card w-icons">
 
 // ---------- Checkboxes and progress ----------
 
-const CHECK_STYLES = [['rounded', 'Rounded'], ['square', 'Square'], ['circle', 'Circle'], ['outline', 'Outline'], ['soft', 'Soft']];
+const CHECK_STYLES = [['rounded', 'Rounded'], ['square', 'Square'], ['circle', 'Circle'], ['outline', 'Outline'], ['soft', 'Soft'], ['bold', 'Bold'], ['dot', 'Dot'], ['minimal', 'Minimal']];
+// A checkbox is made of these switches; each style is a set of them.
+const CB = { cbRadius: 28, cbBorder: 1.6, cbSize: 1.3, cbColor: 'muted', cbFill: 'fill', cbMark: 'check', cbMarkW: 3, cbEmpty: 'none' };
+const CHECK_PRESETS = {
+  rounded: { ...CB },
+  square: { ...CB, cbRadius: 10 },
+  circle: { ...CB, cbRadius: 50 },
+  outline: { ...CB, cbRadius: 50, cbFill: 'outline', cbMarkW: 3.2 },
+  soft: { ...CB, cbRadius: 50, cbBorder: 0, cbEmpty: 'tint', cbFill: 'soft' },
+  bold: { ...CB, cbRadius: 24, cbBorder: 2.6, cbColor: 'text', cbMarkW: 3.6 },
+  dot: { ...CB, cbRadius: 50, cbBorder: 1.8, cbFill: 'outline', cbMark: 'dot' },
+  minimal: { ...CB, cbRadius: 30, cbBorder: 1, cbSize: 1.12, cbFill: 'mark', cbMarkW: 2.4 },
+};
+const checkPreset = (c) => CHECK_STYLES.map(([k]) => k).find((k) => Object.entries(CHECK_PRESETS[k]).every(([x, v]) => String(c[x]) === String(v))) || '';
+const CB_BORDER = { muted: 'color-mix(in oklab, var(--txt) 30%, transparent)', text: 'color-mix(in oklab, var(--txt) 75%, transparent)', accent: 'var(--acc)' };
+const TAG_STYLE = {
+  soft: ['color-mix(in oklab, var(--acc2) 16%, transparent)', 'transparent', '.55em'],
+  outline: ['transparent', 'color-mix(in oklab, var(--acc2) 55%, transparent)', '.55em'],
+  solid: ['var(--acc2)', 'transparent', '.55em'],
+  text: ['transparent', 'transparent', '0'],
+};
+// The checkbox and task-row switches as CSS variables.
+function checkTokens(c) {
+  const [tagBg, tagBd, tagPx] = TAG_STYLE[c.tagStyle] || TAG_STYLE.soft;
+  return {
+    '--cb-r': `${clamp(Number(c.cbRadius), 0, 50)}%`, '--cb-bw': `${Number(c.cbBorder)}px`, '--cb-s': `${Number(c.cbSize)}em`,
+    '--cb-bc': CB_BORDER[c.cbColor] || CB_BORDER.muted, '--cb-mw': Number(c.cbMarkW),
+    '--cb-bg': c.cbEmpty === 'tint' ? 'color-mix(in oklab, var(--txt) 9%, transparent)' : c.cbEmpty === 'surface' ? 'var(--surf)' : 'transparent',
+    '--tag-bg': tagBg, '--tag-bd': tagBd, '--tag-px': tagPx, '--tag-c': c.tagStyle === 'solid' ? '#fff' : 'color-mix(in oklab, var(--acc2) 75%, var(--txt))',
+    '--due-c': { muted: 'var(--mut)', text: 'var(--txt)' }[c.dueStyle] || 'var(--acc)',
+    '--task-gap': `${{ tight: 0.3, roomy: 0.95 }[c.taskSpace] ?? 0.55}em`,
+  };
+}
+const cbVars = (v) => Object.entries(checkTokens({ ...CB, ...v })).filter(([k]) => k.startsWith('--cb')).map(([k, x]) => `${k}:${x}`).join(';');
 const PROGRESS_STYLES = [['bar', 'Thin bar'], ['thick', 'Thick bar'], ['segments', 'Segments'], ['dots', 'Steps'], ['ring', 'Ring'], ['pie', 'Pie']];
 const ROUND = new Set(['ring', 'pie']);
-const checkbox = (b, done, style = b.metadata.components.check) => `<span class="cb cb-${style}${done ? ' on' : ''}">${done ? icon('check') : ''}</span>`;
+// A task checkbox drawn from the brainstorm's switches, or from one style's (for the style tiles).
+function checkbox(b, done, style = null) {
+  const c = style ? { ...CB, ...CHECK_PRESETS[style] } : b.metadata.components;
+  const mark = !done ? '' : c.cbMark === 'dot' ? '<i class="cb-dot"></i>' : c.cbMark === 'dash' ? '<i class="cb-dash"></i>' : c.cbMark === 'none' ? '' : icon('check');
+  return `<span class="cb f-${c.cbFill}${done ? ' on' : ''}"${style ? ` style="${cbVars(CHECK_PRESETS[style])}"` : ''}>${mark}</span>`;
+}
 function progress(b, p, style = b.metadata.components.progress) {
   switch (style) {
     case 'thick': return `<div class="pg pg-thick"><i style="width:${p}%"></i></div>`;
@@ -1056,7 +1213,7 @@ const TASKS = [['Pick the heading font', true], ['Save three colors', true], ['T
 function taskCard(b) {
   const c = b.metadata.components;
   const round = ROUND.has(c.progress);
-  return `<div class="card w-tasks done-${c.done}">
+  return `<div class="card w-tasks done-${c.done} tl-${c.taskLines}">
     <div class="w-head"><span class="h w-title">Today</span>${round ? progress(b, 50) : '<span class="mono count">2 / 4</span>'}</div>
     ${TASKS.map(([t, done, extra = '']) => `<div class="task${done ? ' done' : ''}">${checkbox(b, done)}<span>${t}</span>${extra}</div>`).join('')}
     ${round ? '' : progress(b, 50)}
@@ -1149,7 +1306,8 @@ function buttonsStage(b) {
 function componentsHtml(b) {
   const c = b.metadata.components;
   const vars = styleVars(b, { mode: S.mode });
-  const checks = CHECK_STYLES.map(([k, name]) => `<button class="opt${c.check === k ? ' on' : ''}" data-act="set" data-path="components.check" data-value="${k}">
+  const curCheck = checkPreset(c);
+  const checks = CHECK_STYLES.map(([k, name]) => `<button class="opt${curCheck === k ? ' on' : ''}" data-act="set" data-path="components.check" data-value="${k}">
       <div class="opt-stage ds col" style="${vars}">
         <div class="task done done-${c.done}">${checkbox(b, true, k)}<span>Done</span></div>
         <div class="task">${checkbox(b, false, k)}<span>To do</span></div>
@@ -1170,8 +1328,26 @@ function componentsHtml(b) {
         <div class="slider"><span class="sl-label">Density</span>${choice('components.density', c.density, [['compact', 'Compact'], ['regular', 'Regular'], ['airy', 'Airy']])}</div>
       </div>
       <div class="panel">
-        <div class="panel-title">Task checkbox<span class="grow"></span>${choice('components.done', c.done, [['strike', 'Strike done'], ['fade', 'Fade done']])}</div>
+        <div class="panel-title">Task checkbox<span class="grow"></span><span class="dim small">${curCheck ? '' : 'Your own'}</span></div>
         <div class="opts small">${checks}</div>
+        <div class="sliders">
+          ${slider('Corners', 'components.cbRadius', c.cbRadius, 0, 50, 1, FMT['components.cbRadius'])}
+          ${slider('Border', 'components.cbBorder', c.cbBorder, 0, 4, 0.2, FMT['components.cbBorder'])}
+          ${slider('Size', 'components.cbSize', c.cbSize, 0.9, 2, 0.05, FMT['components.cbSize'])}
+          ${slider('Check mark weight', 'components.cbMarkW', c.cbMarkW, 1.4, 4.4, 0.1, FMT['components.cbMarkW'])}
+          <div class="slider"><span class="sl-label">Border color</span>${choice('components.cbColor', c.cbColor, [['muted', 'Light'], ['text', 'Dark'], ['accent', 'Accent']])}</div>
+          <div class="slider"><span class="sl-label">Empty box</span>${choice('components.cbEmpty', c.cbEmpty, [['none', 'Clear'], ['tint', 'Tinted'], ['surface', 'White']])}</div>
+          <div class="slider"><span class="sl-label">When done</span>${choice('components.cbFill', c.cbFill, [['fill', 'Filled'], ['outline', 'Outline'], ['soft', 'Soft'], ['mark', 'Just the mark']])}</div>
+          <div class="slider"><span class="sl-label">Mark</span>${choice('components.cbMark', c.cbMark, [['check', 'Check'], ['dot', 'Dot'], ['dash', 'Dash'], ['none', 'None']])}</div>
+        </div>
+      </div>
+      <div class="panel sliders">
+        <div class="panel-title">Task rows</div>
+        <div class="slider"><span class="sl-label">Done tasks</span>${choice('components.done', c.done, [['strike', 'Strike'], ['fade', 'Fade'], ['both', 'Both'], ['none', 'Neither']])}</div>
+        <div class="slider"><span class="sl-label">Between tasks</span>${choice('components.taskLines', c.taskLines, [['none', 'Space'], ['line', 'Lines']])}</div>
+        <div class="slider"><span class="sl-label">Spacing</span>${choice('components.taskSpace', c.taskSpace, [['tight', 'Tight'], ['regular', 'Regular'], ['roomy', 'Roomy']])}</div>
+        <div class="slider"><span class="sl-label">Tags</span>${choice('components.tagStyle', c.tagStyle, [['soft', 'Soft'], ['outline', 'Outline'], ['solid', 'Solid'], ['text', 'Text']])}</div>
+        <div class="slider"><span class="sl-label">Due time</span>${choice('components.dueStyle', c.dueStyle, [['accent', 'Accent'], ['muted', 'Muted'], ['text', 'Text']])}</div>
       </div>
       <div class="panel">
         <div class="panel-title">Progress for tasks and projects</div>
@@ -1259,6 +1435,7 @@ function cssTokens(b) {
     `  --font-heading: ${tk['--fh']};`, `  --font-heading-weight: ${m.type.headingWeight};`,
     `  --font-body: ${tk['--fb']};`, `  --font-body-weight: ${m.type.bodyWeight};`,
     `  --font-mono: ${tk['--fm']};`,
+    ...TEXT_ROLES.filter(([k]) => !BASE_ROLES.includes(k)).flatMap(([k]) => [`  --font-${k}: ${tk[`--f-${k}`]};`, `  --font-${k}-weight: ${tk[`--fw-${k}`]};`, ...(tk[`--fs-${k}`] ? [`  --text-${k}: ${tk[`--fs-${k}`]};`] : [])]),
     `  --text-base: ${tk['--base']};`, `  --text-small: ${tk['--t-sm']};`, `  --text-lead: ${tk['--t-lead']};`,
     `  --text-h3: ${tk['--t-h3']};`, `  --text-h2: ${tk['--t-h2']};`, `  --text-h1: ${tk['--t-h1']};`, `  --text-display: ${tk['--t-d']};`,
     `  --leading: ${m.type.leading};`, `  --tracking-heading: ${m.type.tracking}em;`,
@@ -1298,7 +1475,7 @@ function boardStage(b) {
     <div class="bt hero">
       <div class="hero-in">
         <div class="eyebrow mono">Design language · ${new Date(b.created_at).getFullYear()}</div>
-        <h1 class="h" style="font-size:var(--t-d)">${esc(b.title)}</h1>
+        <h1 class="h t-display">${esc(b.title)}</h1>
         <p class="lede">A calm, legible system for the Lake apps: ${esc(t.heading)} over ${esc(t.body)}, with ${roleIn(b, 'accent')} doing the pointing.</p>
         <div class="d-actions left"><span class="${btnCls(b)}">Get started</span><span class="${btnCls(b, 'sec')}">See the palette</span></div>
       </div>
@@ -1355,7 +1532,10 @@ function setValue(path, raw, { full = true } = {}) {
   const b = cur();
   if (!b || isLocked(b, path)) return;
   const old = getPath(b.metadata, path);
-  const value = typeof old === 'number' ? Number(raw) : raw;
+  let value = typeof old === 'number' || (old === '' && /\.(size|tracking|weight)$/.test(path) && raw !== '') ? Number(raw) : raw;
+  if (typeof old === 'boolean') value = raw === true || raw === 'true';
+  // A checkbox style sets all the switches it's made of.
+  if (path === 'components.check' && CHECK_PRESETS[raw]) Object.assign(b.metadata.components, CHECK_PRESETS[raw]);
   setPath(b.metadata, path, value);
   touch(b);
   if (full) renderStudio(); else paintStage();
@@ -1381,7 +1561,8 @@ function pickFont(family) {
   loadFont(family);
   if (S.role === 'heading') { t.heading = family; t.headingWeight = nearestWeight(family, t.headingWeight); }
   else if (S.role === 'body') { t.body = family; t.bodyWeight = nearestWeight(family, t.bodyWeight); }
-  else { t.mono = family; t.monoWeight = nearestWeight(family, t.monoWeight || 400); }
+  else if (S.role === 'mono') { t.mono = family; t.monoWeight = nearestWeight(family, t.monoWeight || 400); }
+  else { const r = t.roles[S.role]; r.weight = nearestWeight(family, textRole(t, S.role).weight); r.font = family; }
   touch(b);
   renderStudio();
 }
@@ -1389,7 +1570,7 @@ function setWeight(w) {
   const b = cur();
   if (!b || b.metadata.locks.type) return;
   const key = { heading: 'headingWeight', body: 'bodyWeight', mono: 'monoWeight' }[S.role];
-  b.metadata.type[key] = Number(w);
+  if (key) b.metadata.type[key] = Number(w); else b.metadata.type.roles[S.role].weight = Number(w);
   touch(b);
   renderStudio();
 }
@@ -1426,8 +1607,9 @@ async function shuffleFont() {
   const b = cur();
   if (!b || b.metadata.locks.type) return;
   const g = await loadGoogleFonts();
-  const want = { heading: ['Serif', 'Sans Serif', 'Display'], body: ['Sans Serif', 'Serif'], mono: ['Monospace'] }[S.role];
-  const pool = [...g.values()].filter((f) => want.includes(f.category) && !(f.family.startsWith('Noto') && S.role !== 'mono')).slice(0, S.role === 'mono' ? 30 : 300);
+  const base = BASE_ROLES.includes(S.role) ? S.role : roleInfo(S.role)[3];
+  const want = { heading: ['Serif', 'Sans Serif', 'Display'], body: ['Sans Serif', 'Serif'], mono: ['Monospace', 'Sans Serif'] }[base];
+  const pool = [...g.values()].filter((f) => want.includes(f.category) && !(f.family.startsWith('Noto') && base !== 'mono')).slice(0, base === 'mono' ? 30 : 300);
   if (!pool.length) { toast('Google Fonts couldn’t be reached.'); return; }
   const f = pool[Math.floor(Math.random() * pool.length)];
   rememberFont(b, f.family);
@@ -1496,7 +1678,18 @@ $('#studio').addEventListener('click', (e) => {
       break;
     }
     case 'set': setValue(el.dataset.path, el.dataset.value); break;
-    case 'combo': applyCombo(el.dataset.name); break;
+    case 'role': S.role = el.dataset.role; renderStudio(); break;
+    case 'role-link': {
+      if (b.metadata.locks.type) break;
+      Object.assign(b.metadata.type.roles[S.role], { font: '', weight: ROLE_DEFAULTS[S.role].weight ?? '' });
+      touch(b); renderStudio(); break;
+    }
+    case 'role-reset': {
+      if (b.metadata.locks.type) break;
+      const k = el.dataset.key;
+      b.metadata.type.roles[S.role][k] = ROLE_DEFAULTS[S.role][k] ?? '';
+      touch(b); renderStudio(); break;
+    }
     case 'pick-font': if (!e.target.closest('.fc-x')) pickFont(el.dataset.family); break;
     case 'drop-font': e.stopPropagation(); dropFont(el.dataset.family); break;
     case 'weight': setWeight(el.dataset.w); break;
@@ -1554,7 +1747,8 @@ $('#studio').addEventListener('input', (e) => {
   const el = e.target;
   if (el.dataset.bind && el.type === 'range') {
     const out = $(`output[data-out="${CSS.escape(el.dataset.bind)}"]`);
-    if (out) out.textContent = (FMT[el.dataset.bind] || ((v) => v))(el.value);
+    const roleKey = el.dataset.bind.replace(/^type\.roles\.\w+\./, 'role.');
+    if (out) out.textContent = (FMT[el.dataset.bind] || FMT[roleKey] || ((v) => v))(el.value);
     setValue(el.dataset.bind, el.value, { full: false });
   }
   if (el.name === 'pick' && el.closest('.pal-add')) el.form.hex.value = el.value.toUpperCase();
