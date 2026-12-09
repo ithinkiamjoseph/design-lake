@@ -11,7 +11,7 @@ const { url: SB, key: KEY } = window.LAKE;
 const SESSION_KEY = 'lake-design.session';
 const REC_COLS = 'id,type,title,metadata,created_at,updated_at';
 const SECTIONS = [
-  ['words', 'Words'],
+  ['identity', 'Identity'],
   ['type', 'Typography'],
   ['color', 'Color'],
   ['buttons', 'Buttons'],
@@ -19,7 +19,7 @@ const SECTIONS = [
   ['mood', 'Mood board'],
   ['board', 'Put together'],
 ];
-const SECTION_ICON = { words: 'sparkle', type: 'type', color: 'drop', buttons: 'button', components: 'layers', mood: 'image', board: 'grid' };
+const SECTION_ICON = { identity: 'sparkle', type: 'type', color: 'drop', buttons: 'button', components: 'layers', mood: 'image', board: 'grid' };
 const LOCKABLE = ['type', 'color', 'buttons', 'components'];
 
 const S = {
@@ -40,6 +40,7 @@ const S = {
   inspires: [], // core.links rows { id, from_id, to_id }: library --inspires--> brainstorm
   mode: localStorage.getItem('lake-design.mode') === 'dark' ? 'dark' : 'light', // how previews are shown
   dirty: new Set(),
+  ctlHidden: localStorage.getItem('lake-design.ctlHidden') === '1', // the right-hand panel is collapsed
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -62,6 +63,7 @@ const ICON = {
   calendar: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M14.5 4.5v15"/>',
   star: '<path d="M12 4l2.4 5 5.4.7-4 3.7 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.7 5.4-.7z"/>',
   sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
@@ -101,6 +103,7 @@ function defaults() {
     buttons: { style: 'flat', radius: 10, size: 'md', case: 'sentence' },
     components: { radius: 14, shadow: 'soft', density: 'regular', border: 'hairline', card: 'elevated', check: 'rounded', done: 'strike', progress: 'bar', ...CB, taskLines: 'none', taskSpace: 'regular', tagStyle: 'soft', dueStyle: 'accent' },
     dark: { background: '#1C1C1F', lift: 0.05, accent: '' },
+    board: { hero: 'card' }, // Put together: the hero card's background (HERO_BGS)
     locks: {},
   };
 }
@@ -117,6 +120,7 @@ function norm(m) {
     // Brainstorms from before the checkbox switches get the ones of their style.
     components: { ...d.components, ...(m.components?.check ? CHECK_PRESETS[m.components.check] || {} : {}), ...(m.components || {}) },
     dark: { ...d.dark, ...(m.dark || {}) },
+    board: { ...d.board, ...(m.board || {}) },
     locks: { ...(m.locks || {}) },
   };
 }
@@ -454,6 +458,12 @@ function tokens(b, { trial = null, mode = 'light' } = {}) {
     '--neo-d': nbD, '--neo-l': nbL, '--neo-sd': nsD, '--neo-sl': nsL,
     '--acc2': trial || !g ? rot(acc, 45) : g.stops[g.stops.length - 1],
     '--acc-ink': ink(acc),
+    // Light and shade for the tactile button styles, by mode.
+    '--b-hi': dark ? 'rgba(255,255,255,.09)' : 'rgba(255,255,255,.95)',
+    '--b-sh': dark ? 'rgba(0,0,0,.45)' : 'rgba(29,27,28,.09)',
+    '--b-sh2': dark ? 'rgba(0,0,0,.65)' : 'rgba(29,27,28,.16)',
+    '--b-rim': dark ? 'rgba(255,255,255,.09)' : 'rgba(29,27,28,.11)',
+    '--b-ts': ink(acc) === '#FFFFFF' ? '0 -1px 0 rgba(0,0,0,.2)' : '0 1px 0 rgba(255,255,255,.35)',
     '--grad': trial || !g ? gradCss({ stops: [acc, rot(acc, 45)], angle: 135 }) : gradCss(g),
     '--fh': stack(t.heading), '--fb': stack(t.body), '--fm': stack(t.mono),
     '--fhw': t.headingWeight, '--fbw': t.bodyWeight, '--fmw': t.monoWeight || 400,
@@ -670,7 +680,7 @@ async function createBrainstorm(title, from = null) {
     const b = adopt(row);
     S.list.unshift(b);
     // A new one starts with words for what it is; a copy goes straight to its type.
-    location.hash = `#/b/${b.id}/${from ? 'type' : 'words'}`;
+    location.hash = `#/b/${b.id}/${from ? 'type' : 'identity'}`;
   } catch (err) { toast(err.message); }
 }
 
@@ -733,7 +743,9 @@ function route() {
   } else if (top === 'b' && id) {
     S.top = 'brainstorms';
     S.cur = id;
-    S.section = SECTIONS.some(([k]) => k === section) ? section : 'type';
+    const sec = section === 'words' ? 'identity' : section; // Identity was once called Words
+    if (sec !== section) history.replaceState(null, '', `#/b/${id}/${sec}`);
+    S.section = SECTIONS.some(([k]) => k === sec) ? sec : 'type';
     if (S.loaded && !cur()) { location.replace('#/brainstorms'); return; }
   } else { S.top = 'brainstorms'; S.cur = null; }
   if (wasCur !== S.cur) { S.trial = null; S.sel = null; }
@@ -807,7 +819,7 @@ function renderStudio() {
   const keep = same ? ['.ws-stage', '.ws-ctl', '.ws'].map((sel) => [sel, $(sel, studio)?.scrollTop || 0]) : [];
   studio.dataset.view = view;
   const two = S.section !== 'board';
-  studio.innerHTML = `${barHtml(b)}<div class="ws ws-${S.section}${two ? ' two' : ''}">${sectionHtml(b)}</div>`;
+  studio.innerHTML = `${barHtml(b)}<div class="ws ws-${S.section}${two ? ' two' : ''}${two && S.ctlHidden ? ' ctl-hidden' : ''}">${sectionHtml(b)}</div>`;
   if (S.section === 'type') allFonts().forEach((f) => loadFont(f.family));
   for (const [sel, top] of keep) { const el = $(sel, studio); if (el) el.scrollTop = top; }
 }
@@ -858,7 +870,7 @@ function homeHtml() {
 // ---------- A brainstorm ----------
 
 const HINT = {
-  words: '',
+  identity: '',
   type: 'Pick a text style, then click a font to use it for that style.',
   color: 'Click a palette color to explore it. Click a suggestion to try it as the accent; + saves it.',
   buttons: 'One button language for every app, drawn with your accent and fonts.',
@@ -885,6 +897,7 @@ function barHtml(b) {
     ${key === 'board' ? `<button class="btn sm" data-act="copy-tokens">${icon('copy')}<span>CSS tokens</span></button>` : ''}
     ${modeCtl}
     ${lockBtn}
+    ${key === 'board' ? '' : `<button class="icon-btn sm${S.ctlHidden ? '' : ' on'}" data-act="toggle-ctl" aria-label="${S.ctlHidden ? 'Show' : 'Hide'} the side panel" title="${S.ctlHidden ? 'Show' : 'Hide'} the side panel">${icon('panel')}</button>`}
     <button class="icon-btn sm" data-act="bs-menu" data-id="${b.id}" aria-label="More">${icon('more')}</button>
   </div>`;
 }
@@ -895,7 +908,7 @@ const ctlCol = (b, key, inner) => `<aside class="ws-ctl">${HINT[key] ? `<p class
 
 function sectionHtml(b) {
   switch (S.section) {
-    case 'words': return wordsHtml(b);
+    case 'identity': return wordsHtml(b);
     case 'type': return typeHtml(b);
     case 'color': return colorHtml(b);
     case 'buttons': return buttonsHtml(b);
@@ -1261,6 +1274,13 @@ const BUTTON_STYLES = [
   ['glass', 'Glass', 'Frosted and see-through.'],
   ['gradient', 'Gradient', 'A glow of accent colors.'],
   ['brutal', 'Brutalist', 'Thick lines, hard shadow.'],
+  ['keycap', 'Matte keycap', 'A crisp plinth under a matte key.'],
+  ['detent', 'Recessed', 'Sits in a channel cut into the surface.'],
+  ['ceramic', 'Warm ceramic', 'Soft neumorphism, lit from above.'],
+  ['lens', 'Lens', 'Lit from inside, with a warm glow.'],
+  ['chamfer', 'Chamfered', 'A tight rim and a fine bevel.'],
+  ['console', 'Console', 'A hardware key with a glowing light.'],
+  ['press', 'Quiet press', 'Flat, with a thin pressed lip.'],
 ];
 const btnCls = (b, extra = '') => `dbtn s-${b.metadata.buttons.style} z-${b.metadata.buttons.size}${b.metadata.buttons.case === 'upper' ? ' upper' : ''} ${extra}`;
 
@@ -1410,7 +1430,7 @@ function moodHtml(b) {
       <button class="icon-btn sm" data-act="mood-add" data-id="${x.id}" aria-label="Add to this brainstorm">${icon('plus')}</button>
     </div>`).join('');
   return `<div class="ws-stage">
-      ${mine.length ? `<div class="mood">${tiles}</div>` : `<div class="empty"><div class="empty-art">${icon('image')}</div><h2>Nothing saved here yet</h2><p>Open something in <a href="#/inspiration">Inspiration</a> and use <b>Save to a brainstorm</b> in its panel, or add from the list on the right.</p></div>`}
+      ${mine.length ? `<div class="mood">${tiles}</div>` : `<div class="empty"><div class="empty-art">${icon('image')}</div><h2>Nothing saved here yet</h2><p>Open something in <a href="#/inspiration">Inspiration</a> and use the <b>+</b> by <b>Brainstorms</b> in its panel, or add from the list on the right.</p></div>`}
     </div>
     <aside class="ws-ctl"><p class="hint">${HINT.mood}</p>
       <div class="panel">
@@ -1462,6 +1482,9 @@ function boardHtml(b) {
   const status = LOCKABLE.map((k) => `<a class="lock-pill${m.locks[k] ? ' on' : ''}" href="#/b/${b.id}/${k}">${icon(m.locks[k] ? 'lock' : 'unlock')}${SECTIONS.find(([x]) => x === k)[1]}</a>`).join('');
   return `<div class="ws-stage"><div class="lock-pills">${status}</div>${stage(b, 'board', 'board-stage')}</div>`;
 }
+// The hero card's background, picked with the swatches on the card.
+const HERO_BGS = [['card', 'Plain'], ['tint', 'Accent tint'], ['accent', 'Accent'], ['dark', 'Dark'], ['grad', 'Gradient'], ['photo', 'Photo from the mood board']];
+
 function boardStage(b) {
   const m = b.metadata;
   const t = m.type;
@@ -1471,8 +1494,12 @@ function boardStage(b) {
   const grads = m.gradients.length ? m.gradients : [{ stops: [roleHex(b, 'accent'), rot(roleHex(b, 'accent'), 45)], angle: 135 }];
   const pics = inspoOf(b).filter((x) => x.img).slice(0, 6);
   const draft = (k) => (m.locks[k] ? '' : '<span class="draft mono">draft</span>');
+  const bgs = HERO_BGS.filter(([k]) => k !== 'photo' || pics.length);
+  const hero = bgs.some(([k]) => k === m.board.hero) ? m.board.hero : 'card';
+  const heroImg = hero === 'photo' ? ` style="--hero-img:url('${esc(pics[0].img)}')"` : '';
+  const heroPick = `<div class="hero-bgs" role="group" aria-label="Hero background">${bgs.map(([k, label]) => `<button class="hb-sw hb-sw-${k}${hero === k ? ' on' : ''}" data-act="set" data-path="board.hero" data-value="${k}" title="${label}" aria-label="${label}"${k === 'photo' ? ` style="--hero-img:url('${esc(pics[0].img)}')"` : ''}></button>`).join('')}</div>`;
   return `<div class="bento">
-    <div class="bt hero">
+    <div class="bt hero hb-${hero}"${heroImg}>${heroPick}
       <div class="hero-in">
         <div class="eyebrow mono">Design language · ${new Date(b.created_at).getFullYear()}</div>
         <h1 class="h t-display">${esc(b.title)}</h1>
@@ -1664,6 +1691,11 @@ $('#studio').addEventListener('click', (e) => {
   if (act === 'bs-menu') { e.preventDefault(); e.stopPropagation(); return brainstormMenu(el, S.list.find((x) => x.id === el.dataset.id)); }
   if (act === 'new-bs') return newBrainstorm();
   if (act === 'mode') return setMode(el.dataset.mode);
+  if (act === 'toggle-ctl') {
+    S.ctlHidden = !S.ctlHidden;
+    localStorage.setItem('lake-design.ctlHidden', S.ctlHidden ? '1' : '0');
+    return renderStudio();
+  }
   if (!b) return;
   const colorLocked = b.metadata.locks.color;
   switch (act) {

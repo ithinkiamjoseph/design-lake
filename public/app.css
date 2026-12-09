@@ -439,6 +439,97 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
 .dbtn.s-brutal.sec { background: var(--surf); color: var(--txt); }
 .dbtn.s-brutal.pressed { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--txt); }
 
+/* ---------- Tactile button styles: keycap, recessed, ceramic, lens, chamfered, console, quiet press ----------
+   Each follows the brainstorm's accent and surface, in light and dark. "pressed" is each one held down. */
+.dbtn:is(.s-keycap, .s-detent, .s-ceramic, .s-lens, .s-chamfer, .s-console, .s-press) { color: var(--acc-ink); text-shadow: var(--b-ts); transition: transform 90ms cubic-bezier(.2, .8, .2, 1), box-shadow 140ms, background 140ms, filter 140ms; }
+.dbtn:is(.s-keycap, .s-detent, .s-ceramic, .s-lens, .s-chamfer, .s-console, .s-press).sec { color: var(--txt); text-shadow: none; }
+
+/* Matte keycap: a solid plinth under the key, which travels down when pressed */
+.dbtn.s-keycap {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--acc) 92%, white), color-mix(in oklab, var(--acc) 93%, black));
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--acc) 40%, rgba(255, 255, 255, .7)), inset 0 -1px 0 color-mix(in oklab, var(--acc) 55%, rgba(0, 0, 0, .5)),
+    0 3px 0 color-mix(in oklab, var(--acc) 70%, black), 0 5px 10px color-mix(in oklab, var(--acc) 22%, transparent);
+  transform: translateY(-1px); margin-bottom: 3px;
+}
+.dbtn.s-keycap.sec {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--surf) 97%, white), color-mix(in oklab, var(--surf) 94%, black));
+  box-shadow: inset 0 1px 0 var(--b-hi), inset 0 0 0 1px var(--b-rim), 0 3px 0 color-mix(in oklab, var(--surf) 78%, black), 0 4px 8px var(--b-sh);
+}
+.dbtn.s-keycap.pressed { transform: translateY(1.5px); box-shadow: inset 0 1px 2px color-mix(in oklab, var(--acc) 40%, rgba(0, 0, 0, .5)), 0 .5px 0 color-mix(in oklab, var(--acc) 70%, black); }
+
+/* Recessed: the key sits in a shallow channel milled into the surface */
+.dbtn.s-detent {
+  --well: color-mix(in oklab, var(--bg) 93%, black);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--acc) 93%, white), color-mix(in oklab, var(--acc) 94%, black));
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--acc) 40%, rgba(255, 255, 255, .7)), inset 0 -1px 0 color-mix(in oklab, var(--acc) 55%, rgba(0, 0, 0, .45)),
+    0 2px 4px var(--b-sh2), 0 0 0 3px var(--well), 0 -1px 0 3px var(--b-sh), 0 1px 0 3.5px var(--b-hi);
+  margin: 4px;
+}
+.dbtn.s-detent.sec {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--surf) 97%, white), color-mix(in oklab, var(--surf) 94%, black));
+  box-shadow: inset 0 1px 0 var(--b-hi), inset 0 -1px 0 var(--b-rim), 0 1.5px 3px var(--b-sh2), 0 0 0 3px var(--well), 0 -1px 0 3px var(--b-sh), 0 1px 0 3.5px var(--b-hi);
+}
+.dbtn.s-detent.pressed { transform: translateY(1px) scale(.988); box-shadow: inset 0 2px 4px color-mix(in oklab, var(--acc) 40%, rgba(0, 0, 0, .55)), 0 0 0 3px var(--well), 0 -1px 0 3px var(--b-sh), 0 1px 0 3.5px var(--b-hi); }
+
+/* Warm ceramic: soft neumorphism, no borders, a hollow when pressed */
+.dbtn.s-ceramic {
+  background: linear-gradient(145deg, color-mix(in oklab, var(--acc) 92%, white), color-mix(in oklab, var(--acc) 92%, black));
+  box-shadow: 6px 6px 14px color-mix(in oklab, var(--acc) 26%, var(--neo-d)), -5px -5px 12px var(--neo-l),
+    inset 1px 1px 2px color-mix(in oklab, var(--acc) 30%, rgba(255, 255, 255, .6)), inset -1px -1px 2px color-mix(in oklab, var(--acc) 50%, rgba(0, 0, 0, .4));
+}
+.dbtn.s-ceramic.sec { background: linear-gradient(145deg, color-mix(in oklab, var(--bg) 96%, white), color-mix(in oklab, var(--bg) 95%, black)); box-shadow: 5px 5px 11px var(--neo-d), -5px -5px 11px var(--neo-l), inset 1px 1px 1px var(--b-hi); }
+.dbtn.s-ceramic.pressed { background: linear-gradient(145deg, color-mix(in oklab, var(--acc) 92%, black), color-mix(in oklab, var(--acc) 94%, white)); box-shadow: inset 4px 4px 8px color-mix(in oklab, var(--acc) 45%, rgba(0, 0, 0, .55)), inset -3px -3px 7px color-mix(in oklab, var(--acc) 60%, rgba(255, 255, 255, .5)); }
+.card .dbtn.s-ceramic, .bt .dbtn.s-ceramic { box-shadow: 6px 6px 14px color-mix(in oklab, var(--acc) 26%, var(--neo-sd)), -5px -5px 12px var(--neo-sl), inset 1px 1px 2px color-mix(in oklab, var(--acc) 30%, rgba(255, 255, 255, .6)); }
+.card .dbtn.s-ceramic.sec, .bt .dbtn.s-ceramic.sec { background: linear-gradient(145deg, color-mix(in oklab, var(--surf) 96%, white), color-mix(in oklab, var(--surf) 95%, black)); box-shadow: 5px 5px 11px var(--neo-sd), -5px -5px 11px var(--neo-sl); }
+
+/* Lens: frosted, lit from inside, with a warm halo */
+.dbtn.s-lens {
+  background: radial-gradient(110% 90% at 50% 0%, color-mix(in oklab, var(--acc) 72%, white), var(--acc) 52%, color-mix(in oklab, var(--acc) 88%, black));
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--acc) 25%, rgba(255, 255, 255, .8)), inset 0 -2px 5px color-mix(in oklab, var(--acc) 45%, rgba(0, 0, 0, .5)),
+    0 0 0 1px color-mix(in oklab, var(--acc) 80%, black), 0 8px 18px -5px color-mix(in oklab, var(--acc) 50%, transparent), 0 2px 4px color-mix(in oklab, var(--acc) 25%, transparent);
+}
+.dbtn.s-lens.sec {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--surf) 88%, rgba(255, 255, 255, .9)), color-mix(in oklab, var(--surf) 70%, transparent));
+  box-shadow: inset 0 1px 0 var(--b-hi), 0 0 0 1px var(--b-rim), 0 4px 12px -3px var(--b-sh2);
+}
+.dbtn.s-lens.pressed { transform: translateY(1px) scale(.985); box-shadow: inset 0 2px 6px color-mix(in oklab, var(--acc) 40%, rgba(0, 0, 0, .55)), 0 0 0 1px color-mix(in oklab, var(--acc) 75%, black), 0 2px 8px -2px color-mix(in oklab, var(--acc) 40%, transparent); }
+
+/* Chamfered: a sharp rim the color of the key, and a fine bevel inside it */
+.dbtn.s-chamfer {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--acc) 95%, white), color-mix(in oklab, var(--acc) 96%, black));
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--acc) 40%, rgba(255, 255, 255, .7)), inset 0 -1px 0 color-mix(in oklab, var(--acc) 55%, rgba(0, 0, 0, .45)),
+    inset 1px 0 0 color-mix(in oklab, var(--acc) 80%, rgba(255, 255, 255, .7)), inset -1px 0 0 color-mix(in oklab, var(--acc) 85%, rgba(0, 0, 0, .5)),
+    0 0 0 1px color-mix(in oklab, var(--acc) 82%, black), 0 2px 3px var(--b-sh), 0 4px 8px -2px color-mix(in oklab, var(--acc) 20%, transparent);
+}
+.dbtn.s-chamfer.sec {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--surf) 97%, white), color-mix(in oklab, var(--surf) 96%, black));
+  box-shadow: inset 0 1px 0 var(--b-hi), inset 0 -1px 0 var(--b-rim), 0 0 0 1px color-mix(in oklab, var(--surf) 84%, var(--txt)), 0 1px 2px var(--b-sh);
+}
+.dbtn.s-chamfer.pressed { transform: translateY(1px); background: color-mix(in oklab, var(--acc) 92%, black); box-shadow: inset 0 1.5px 3px color-mix(in oklab, var(--acc) 40%, rgba(0, 0, 0, .55)), 0 0 0 1px color-mix(in oklab, var(--acc) 76%, black); }
+
+/* Console: a hardware key with a small glowing light by its label */
+.dbtn.s-console {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--acc) 94%, white), color-mix(in oklab, var(--acc) 92%, black));
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--acc) 40%, rgba(255, 255, 255, .7)), inset 0 -2px 3px color-mix(in oklab, var(--acc) 55%, rgba(0, 0, 0, .4)),
+    0 1px 0 1px color-mix(in oklab, var(--acc) 72%, rgba(0, 0, 0, .5)), 0 4px 10px -2px var(--b-sh2);
+}
+.dbtn.s-console:not(.icon)::before { content: ""; width: 6px; height: 6px; border-radius: 50%; flex: none; margin-right: .1em; background: color-mix(in oklab, var(--acc) 6%, white); box-shadow: 0 0 6px rgba(255, 246, 236, .95), inset 0 -1px 1px color-mix(in oklab, var(--acc) 35%, transparent); }
+.dbtn.s-console.sec {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--surf) 97%, white), color-mix(in oklab, var(--surf) 92%, black));
+  box-shadow: inset 0 1px 0 var(--b-hi), inset 0 -1.5px 2px var(--b-rim), 0 1px 0 1px var(--b-rim), 0 3px 6px -2px var(--b-sh2);
+}
+.dbtn.s-console.sec:not(.icon)::before { background: var(--acc); box-shadow: 0 0 7px color-mix(in oklab, var(--acc) 78%, transparent); }
+.dbtn.s-console.disabled::before { background: color-mix(in oklab, var(--txt) 20%, transparent) !important; box-shadow: none !important; }
+.dbtn.s-console.pressed { transform: translateY(1px); box-shadow: inset 0 2px 4px color-mix(in oklab, var(--acc) 40%, rgba(0, 0, 0, .5)), 0 0 0 1px color-mix(in oklab, var(--acc) 72%, rgba(0, 0, 0, .5)); }
+
+/* Quiet press: flat and calm, with a thin pressed lip */
+.dbtn.s-press {
+  background: var(--acc);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -1.5px 0 color-mix(in oklab, var(--acc) 55%, rgba(0, 0, 0, .5)), 0 1px 2px color-mix(in oklab, var(--acc) 30%, transparent);
+}
+.dbtn.s-press.sec { background: color-mix(in oklab, var(--surf) 96%, white); box-shadow: inset 0 1px 0 var(--b-hi), inset 0 -1.5px 0 var(--b-rim), 0 0 0 1px var(--b-rim), 0 1px 2px var(--b-sh); }
+.dbtn.s-press.pressed { transform: translateY(1px); background: color-mix(in oklab, var(--acc) 92%, black); box-shadow: inset 0 1.5px 2px color-mix(in oklab, var(--acc) 40%, rgba(0, 0, 0, .45)); }
+
 /* Behind glass, something to see through */
 .opt-stage:has(.s-glass), .stage[data-stage=buttons]:has(.s-glass) .btn-scene, .btn-tile:has(.s-glass) {
   background:
@@ -517,14 +608,41 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
 .bt:has(> .card:only-child) { padding: 0; background: none; border: 0; box-shadow: none; }
 .bt > .card:only-child { height: 100%; }
 .draft { position: absolute; top: 10px; right: 12px; font-size: 10px !important; text-transform: uppercase; letter-spacing: .1em; color: var(--mut); padding: 2px 7px; border-radius: 6px; border: 1px dashed color-mix(in oklab, var(--mut) 60%, transparent); z-index: 1; }
-.hero { grid-column: span 8; grid-row: span 2; background: var(--grad); color: #fff; padding: clamp(20px, 3vw, 40px); display: flex; align-items: flex-end; min-height: 340px; border: 0; }
-.hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, .22), transparent 60%); }
+.hero { grid-column: span 8; grid-row: span 2; padding: clamp(20px, 3vw, 40px); display: flex; align-items: flex-end; min-height: 340px; }
 .hero-in { position: relative; display: flex; flex-direction: column; gap: .7em; max-width: 34em; }
-.ds .hero .h { color: #fff; }
-.hero .eyebrow { color: rgba(255, 255, 255, .85); }
-.hero .lede { color: rgba(255, 255, 255, .86); }
-.hero .dbtn.sec:not(.s-outline) { background: rgba(255, 255, 255, .9); color: #111; }
-.hero .dbtn.s-outline.sec { color: #fff; border-color: rgba(255, 255, 255, .7); }
+/* Backgrounds: plain is an ordinary card; the rest have no border */
+.hero.hb-tint { background: color-mix(in oklab, var(--acc) 14%, var(--card-bg)); }
+.hero.hb-accent, .hero.hb-dark, .hero.hb-grad, .hero.hb-photo { border: 0; color: #fff; }
+.hero.hb-accent { background: var(--acc); color: var(--acc-ink); }
+.hero.hb-dark { background: color-mix(in oklab, var(--txt) 92%, var(--acc)); color: var(--bg); }
+.hero.hb-grad { background: var(--grad); }
+.hero.hb-photo { background: var(--hero-img) center / cover no-repeat, var(--txt); }
+.hero.hb-grad::before, .hero.hb-photo::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, .22), transparent 60%); }
+.hero.hb-photo::before { background: linear-gradient(to top, rgba(0, 0, 0, .62), rgba(0, 0, 0, .1) 75%); }
+.ds .hero.hb-grad .h, .ds .hero.hb-photo .h { color: #fff; }
+.ds .hero.hb-accent .h { color: var(--acc-ink); }
+.ds .hero.hb-dark .h { color: var(--bg); }
+.hero.hb-grad .eyebrow, .hero.hb-photo .eyebrow, .hero.hb-grad .lede, .hero.hb-photo .lede { color: rgba(255, 255, 255, .86); }
+.hero.hb-accent .eyebrow, .hero.hb-accent .lede { color: var(--acc-ink); opacity: .85; }
+.hero.hb-dark .eyebrow { color: var(--acc); }
+.hero.hb-dark .lede { color: color-mix(in oklab, var(--bg) 78%, transparent); }
+.hero:is(.hb-grad, .hb-photo, .hb-dark) .dbtn.sec:not(.s-outline) { background: rgba(255, 255, 255, .9); color: #111; }
+.hero:is(.hb-grad, .hb-photo, .hb-dark) .dbtn.s-outline.sec { color: #fff; border-color: rgba(255, 255, 255, .7); }
+/* On the accent, the main button turns the other way round so it still shows */
+.hero.hb-accent .dbtn:not(.sec) { background: var(--acc-ink); color: var(--acc); border-color: var(--acc-ink); }
+.hero.hb-accent .dbtn.sec { background: transparent; color: var(--acc-ink); border-color: color-mix(in oklab, var(--acc-ink) 55%, transparent); }
+/* The swatches that pick the background */
+.hero-bgs { position: absolute; top: 14px; right: 14px; z-index: 2; display: flex; gap: 6px; padding: 6px; border-radius: 999px; background: rgba(20, 20, 22, .5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: 0; transition: opacity .15s; }
+.hero:hover .hero-bgs, .hero-bgs:focus-within { opacity: 1; }
+@media (hover: none) { .hero-bgs { opacity: 1; } }
+.hb-sw { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); cursor: pointer; }
+.hb-sw.on { box-shadow: 0 0 0 2px rgba(20, 20, 22, .6), 0 0 0 4px #fff; }
+.hb-sw-card { background: var(--card-bg); }
+.hb-sw-tint { background: color-mix(in oklab, var(--acc) 30%, var(--card-bg)); }
+.hb-sw-accent { background: var(--acc); }
+.hb-sw-dark { background: var(--txt); }
+.hb-sw-grad { background: var(--grad); }
+.hb-sw-photo { background: var(--hero-img) center / cover, var(--txt); }
 .type-tile { grid-column: span 4; grid-row: span 2; display: flex; flex-direction: column; gap: 14px; }
 .aa-big { font-size: clamp(90px, 11vw, 150px); line-height: .9; color: var(--acc); }
 .tt-names { display: flex; flex-direction: column; gap: 8px; }
@@ -1160,3 +1278,15 @@ body.mk-dragging, body.mk-dragging * { cursor: grabbing !important; user-select:
 .ts-own { font-weight: 600; }
 .ts-sl { display: flex; align-items: center; gap: 6px; }
 .ts-sl > .slider { flex: 1; }
+
+/* The right-hand panel can be collapsed for a wider stage */
+.ws.two.ctl-hidden { grid-template-columns: minmax(0, 1fr); }
+.ws.two.ctl-hidden > .ws-ctl { display: none; }
+.ws-bar .icon-btn.on { color: var(--text); }
+
+/* Hovering a mood tile mustn't make the images inside the columns flicker:
+   each tile keeps one steady layer, and the remove button shows without fading. */
+.mood-tile { transform: translateZ(0); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.mood-x { transition: none; visibility: hidden; opacity: 1; }
+.mood-tile:hover .mood-x { visibility: visible; }
+@media (hover: none) { .mood-x { visibility: visible; } }

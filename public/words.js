@@ -1,5 +1,5 @@
 'use strict';
-// Words: the first step of a brainstorm. Type words for what the app, service
+// Identity (once called Words): the first step of a brainstorm. Type words for what the app, service
 // or brand does or how it should feel, and they're matched against a set of
 // moods (calm, playful, technical, nature…). Each mood carries a type pair, a
 // palette, a button style and a component feel. The top two moods are blended
@@ -271,7 +271,7 @@ function wordsHtml(b) {
 // Redraws everything but the text box, so typing keeps going.
 function paintWords() {
   const b = cur();
-  if (!b || S.section !== 'words') return;
+  if (!b || S.section !== 'identity') return;
   const p = plan(b);
   const s = suggestion(p);
   const found = $('.w-found-wrap');
